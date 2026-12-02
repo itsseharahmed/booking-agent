@@ -6,6 +6,7 @@ import type { Clinic } from "../api/patient";
 import "./AdminKnowledgePage.css";
 
 type KnowledgeFields = {
+  hours_info: string,
   insurance_info: string;
   parking_info: string;
   accessibility_info: string;
@@ -14,6 +15,7 @@ type KnowledgeFields = {
 };
 
 const emptyFields: KnowledgeFields = {
+  hours_info: "",
   insurance_info: "",
   parking_info: "",
   accessibility_info: "",
@@ -22,6 +24,7 @@ const emptyFields: KnowledgeFields = {
 };
 
 const fields: { key: keyof KnowledgeFields; label: string }[] = [
+  { key: "hours_info", label: "Opening hours"},
   { key: "insurance_info", label: "Insurance information" },
   { key: "parking_info", label: "Parking" },
   { key: "accessibility_info", label: "Accessibility" },
@@ -99,6 +102,7 @@ export default function AdminKnowledgePage() {
       const data = (await response.json()) as Partial<KnowledgeFields>;
 
       setValues({
+        hours_info: data.hours_info ?? "",
         insurance_info: data.insurance_info ?? "",
         parking_info: data.parking_info ?? "",
         accessibility_info: data.accessibility_info ?? "",

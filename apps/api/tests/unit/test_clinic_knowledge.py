@@ -22,6 +22,7 @@ def make_clinic() -> SimpleNamespace:
 def test_returns_clinic_with_knowledge() -> None:
     db = MagicMock()
     knowledge = SimpleNamespace(
+        hours_info="Thursdays 5:30 PM to 8:00 PM",
         insurance_info="Sun Life accepted",
         parking_info="Free parking",
         accessibility_info="Wheelchair accessible",
@@ -38,6 +39,7 @@ def test_returns_clinic_with_knowledge() -> None:
 
     assert result is not None
     assert result["name"] == "Test Clinic"
+    assert result["hours_info"] == "Thursdays 5:30 PM to 8:00 PM"
     assert result["insurance_info"] == "Sun Life accepted"
     assert result["parking_info"] == "Free parking"
     assert result["address"]["city"] == "Toronto"

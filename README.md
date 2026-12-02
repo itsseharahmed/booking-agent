@@ -20,7 +20,7 @@ The project is being developed incrementally using test-driven development (TDD)
 | Backend Testing | Pytest, HTTPX |
 | Frontend Testing | Vitest, React Testing Library |
 | Code Quality | Ruff, mypy, ESLint |
-| CI/CD | GitHub Actions |
+| Local verification | `verify.ps1` (tests, lint, types, build) |
 
 **Current status:** Increment 1 — Project Setup & Structure.
 
@@ -47,9 +47,7 @@ booking-agent/
 │       ├── package.json
 │       └── vite.config.ts
 │
-├── .github/
-│   └── workflows/
-│       └── ci.yml
+├── verify.ps1
 ├── .env.example
 ├── .gitignore
 └── README.md
@@ -135,6 +133,62 @@ Open:
 
 http://localhost:5173
 
+## Service Endpoints
+
+| Path | Purpose |
+|---|---|
+| `/` | Service metadata |
+| `/health` | Liveness — process is running, no dependencies checked |
+| `/health/ready` | Readiness — returns 503 unless PostgreSQL and Redis both answer |
+| `/docs` | Swagger documentation |
+
+Liveness never fails because of a database or cache problem, so a
+restart is never triggered by a dependency outage. Readiness reports
+each dependency separately:
+
+```json
+{
+  "status": "unavailable",
+  "service": "optometry-booking-api",
+  "database": "ok",
+  "cache": "unavailable"
+}
+```
+
+## Running the API in a Container
+
+The API image installs the package and its migrations. Build from
+`apps/api`:
+
+```powershell
+cd apps\api
+docker build -t optometry-api .
+```
+
+Apply migrations, then serve. Both commands need the database and cache
+reachable from inside the container, so they join the Compose network:
+
+```powershell
+docker run --rm --network booking-agent_default `
+  -e DATABASE_URL="postgresql+psycopg://optometry:local_dev_password@postgres:5432/optometry_booking" `
+  optometry-api alembic upgrade head
+
+docker run --rm -p 8000:8000 --network booking-agent_default `
+  -e DATABASE_URL="postgresql+psycopg://optometry:local_dev_password@postgres:5432/optometry_booking" `
+  -e REDIS_DEVELOPMENT_URL="redis://redis:6379/0" `
+  -e JWT_SECRET_KEY="<local-development-secret>" `
+  -e GROQ_API_KEY="<key>" `
+  -e CORS_ALLOWED_ORIGINS="http://localhost:5173" `
+  optometry-api
+```
+
+Inside the Compose network the hostnames are `postgres` and `redis`, not
+`127.0.0.1`. Confirm the network name with
+`docker network ls` if the command above cannot find it.
+
+The container runs as an unprivileged user and reads all configuration
+from the environment; no `.env` file is copied into the image.
+
 ## Database Setup 
 
 The backend uses **PostgreSQL 17** for persistent storage, **SQLAlchemy 2** for database access, and **Alembic** for schema migrations.
@@ -144,10 +198,10 @@ PostgreSQL runs locally using Docker Desktop.
 ### Prerequisites
 
 - Python 3.11 or later
-- Docker Desktop with the Docker engine running
+- Docker Desktop with the Docker engine running (PostgreSQL and Redis)
 - Backend Python virtual environment configured
 
-### 1. Start PostgreSQL
+### 1. Start PostgreSQL and Redis
 
 From the project root:
 
@@ -155,10 +209,15 @@ From the project root:
 docker compose -f infrastructure/compose.yaml up -d
 ```
 
-Verify the database container is healthy:
+Verify both containers are healthy:
 
 ```powershell
 docker compose -f infrastructure/compose.yaml ps
+```
+
+Redis is required by the availability cache and the appointment
+confirmation flow. The integration tests covering those features
+error during setup if Redis is not running.
 ```
 
 ### 2. Configure environment variables
@@ -363,18 +422,24 @@ Each increment follows the same process:
 | 16 | End-to-End Integration |
 | 17 | Production Hardening & Deployment |
 
-## Continuous Integration
+## Verification
 
-GitHub Actions automatically runs backend and frontend checks on pushes and pull requests.
+All checks run locally before each commit. From the repository root:
 
-The CI workflow includes:
+```powershell
+.\verify.ps1
+```
 
-- Backend unit tests
+The script runs:
+
+- Backend tests (requires the PostgreSQL container to be running)
 - Python linting, formatting, and type checking
 - Frontend component tests
 - TypeScript checks
 - Frontend linting
 - Frontend production build
+
+It stops with a non-zero exit code and a summary of any failed check.
 
 ## Security
 
@@ -398,7 +463,7 @@ Increment 1 provides:
 - React application shell
 - Backend and frontend tests
 - Code quality configuration
-- GitHub Actions CI workflow
+- Local verification script
 
 Appointment scheduling, patient management, and AI functionality are planned for future increments.
 

@@ -17,6 +17,8 @@ class ClinicKnowledge(Base):
         primary_key=True,
     )
 
+    hours_info: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     insurance_info: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     parking_info: Mapped[str | None] = mapped_column(Text, nullable=True)

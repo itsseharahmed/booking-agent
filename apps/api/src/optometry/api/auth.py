@@ -5,6 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from optometry.auth.rate_limit import (
+    enforce_login_rate_limit,
+    enforce_register_rate_limit,
+)
 from optometry.auth.service import authenticate_patient, register_patient
 from optometry.core.config import get_jwt_secret_key
 from optometry.core.security import create_access_token
@@ -24,7 +28,12 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-@router.post("/register", response_model=PatientRead, status_code=201)
+@router.post(
+    "/register",
+    response_model=PatientRead,
+    status_code=201,
+    dependencies=[Depends(enforce_register_rate_limit)],
+)
 # handles the register workflow.
 def register(
     payload: PatientRegister,
@@ -34,7 +43,11 @@ def register(
     return register_patient(db, payload)
 
 
-@router.post("/login", response_model=TokenRead)
+@router.post(
+    "/login",
+    response_model=TokenRead,
+    dependencies=[Depends(enforce_login_rate_limit)],
+)
 # logs the user in and returns a token.
 def login(
     payload: PatientLogin,

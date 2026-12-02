@@ -47,6 +47,7 @@ def fetch_clinic_knowledge(
             "country": clinic.country,
         },
         "timezone": clinic.timezone,
+        "hours_info": (knowledge.hours_info if knowledge is not None else None),
         "insurance_info": (knowledge.insurance_info if knowledge is not None else None),
         "parking_info": (knowledge.parking_info if knowledge is not None else None),
         "accessibility_info": (

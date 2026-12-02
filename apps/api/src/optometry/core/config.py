@@ -67,3 +67,15 @@ def get_groq_api_key() -> str:
 # loads the configured groq model
 def get_groq_model() -> str:
     return os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+
+
+# loads the browser origins allowed to call the api directly
+def get_cors_allowed_origins() -> list[str]:
+    """Return the configured CORS origins.
+
+    Empty by default: local development proxies the API through Vite, so
+    cross-origin access must be opted into explicitly per environment.
+    """
+    raw = os.getenv("CORS_ALLOWED_ORIGINS", "")
+
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]

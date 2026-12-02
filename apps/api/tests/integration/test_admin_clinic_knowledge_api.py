@@ -8,7 +8,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from optometry.api.admin_clinic_knowledge import router
+from optometry.api.admin_clinic_knowledge import (
+    get_knowledge_embedder,
+    router,
+)
 from optometry.core.config import get_jwt_secret_key
 from optometry.core.security import (
     create_admin_access_token,
@@ -18,6 +21,7 @@ from optometry.db.models.admin import Admin
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.db.session import get_db
+from tests.support import DeterministicEmbedder
 
 
 @pytest.fixture
@@ -29,6 +33,9 @@ def admin_client(test_session: Session) -> Iterator[TestClient]:
         yield test_session
 
     app.dependency_overrides[get_db] = override_db
+
+    # never download the real embedding model inside the test suite
+    app.dependency_overrides[get_knowledge_embedder] = DeterministicEmbedder
 
     admin = Admin(
         email=f"knowledge-{uuid4().hex}@example.com",

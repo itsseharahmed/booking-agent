@@ -6,9 +6,11 @@ import jwt
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from redis import Redis
 from sqlalchemy.orm import Session
 
 from optometry.api.admin_auth import router
+from optometry.auth.rate_limit import get_auth_redis
 from optometry.core.config import get_jwt_secret_key
 from optometry.core.security import (
     JWT_ALGORITHM,
@@ -22,7 +24,7 @@ from optometry.db.session import get_db
 # creates the shared test fixture.
 @pytest.fixture
 # builds the test client used by the test.
-def client(test_session: Session) -> Iterator[TestClient]:
+def client(test_session: Session, test_redis: Redis) -> Iterator[TestClient]:
     # creates the api application.
     app = FastAPI()
     app.include_router(router)
@@ -30,6 +32,10 @@ def client(test_session: Session) -> Iterator[TestClient]:
     # overrides a dependency during the test.
     def override_db() -> Iterator[Session]:
         yield test_session
+
+    # the rate limiter must count in the isolated test cache, not the
+    # development one, or counters leak across the whole test run
+    app.dependency_overrides[get_auth_redis] = lambda: test_redis
 
     app.dependency_overrides[get_db] = override_db
 

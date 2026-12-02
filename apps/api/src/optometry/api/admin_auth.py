@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from optometry.auth.admin_service import authenticate_admin
+from optometry.auth.rate_limit import enforce_admin_login_rate_limit
 from optometry.core.config import get_jwt_secret_key
 from optometry.core.security import create_admin_access_token
 from optometry.db.session import get_db
@@ -19,7 +20,11 @@ router = APIRouter(prefix="/admin/auth", tags=["admin-authentication"])
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-@router.post("/login", response_model=TokenRead)
+@router.post(
+    "/login",
+    response_model=TokenRead,
+    dependencies=[Depends(enforce_admin_login_rate_limit)],
+)
 # logs the user in and returns a token.
 def login(
     payload: AdminLogin,

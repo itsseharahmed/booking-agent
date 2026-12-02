@@ -1,24 +1,35 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import App from "./AssistantPage";
+import AssistantPage from "./AssistantPage";
+
+// Must stay at the top level: vi.mock is hoisted above every import.
+vi.mock("../auth/AuthContext", () => ({
+  useAuth: () => ({
+    token: "patient-test-token",
+    authenticatedFetch: (input: string, init?: RequestInit) =>
+      fetch(input, init),
+    logout: vi.fn(),
+  }),
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("App", () => {
+describe("AssistantPage", () => {
   it("shows the authenticated booking interface", () => {
-    render(<App />);
+    render(<AssistantPage />);
 
     expect(
-      screen.getByRole("heading", { name: /optometry booking/i }),
+      screen.getByRole("heading", {
+        name: /let's find the right appointment/i,
+      }),
     ).toBeInTheDocument();
 
-    expect(
-      screen.getByLabelText(/patient access token/i),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/your message/i)).toBeInTheDocument();
 
+    // an empty message cannot be sent
     expect(
       screen.getByRole("button", { name: /send message/i }),
     ).toBeDisabled();
@@ -36,11 +47,7 @@ describe("App", () => {
 
     vi.stubGlobal("fetch", mockFetch);
 
-    render(<App />);
-
-    fireEvent.change(screen.getByLabelText(/patient access token/i), {
-      target: { value: "patient-test-token" },
-    });
+    render(<AssistantPage />);
 
     fireEvent.change(screen.getByLabelText(/your message/i), {
       target: { value: "I want an eye exam" },
@@ -58,9 +65,7 @@ describe("App", () => {
       "/agent/chat",
       expect.objectContaining({
         method: "POST",
-        headers: expect.objectContaining({
-          Authorization: "Bearer patient-test-token",
-        }),
+        body: JSON.stringify({ message: "I want an eye exam" }),
       }),
     );
   });
@@ -81,11 +86,7 @@ describe("App", () => {
 
     vi.stubGlobal("fetch", mockFetch);
 
-    render(<App />);
-
-    fireEvent.change(screen.getByLabelText(/patient access token/i), {
-      target: { value: "patient-test-token" },
-    });
+    render(<AssistantPage />);
 
     fireEvent.change(screen.getByLabelText(/your message/i), {
       target: { value: "Cancel appointment 42" },
@@ -93,6 +94,7 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /send message/i }));
 
+    // the proposal must be validated by the backend before confirmation
     expect(
       await screen.findByRole("button", { name: /validate proposal/i }),
     ).toBeInTheDocument();
@@ -101,14 +103,4 @@ describe("App", () => {
       screen.queryByRole("button", { name: /confirm cancellation/i }),
     ).not.toBeInTheDocument();
   });
-  vi.mock("../auth/AuthContext", () => ({
-  useAuth: () => ({
-    token: "patient-test-token",
-    authenticatedFetch: (
-      input: string,
-      init?: RequestInit,
-    ) => fetch(input, init),
-    logout: vi.fn(),
-  }),
-}));
 });

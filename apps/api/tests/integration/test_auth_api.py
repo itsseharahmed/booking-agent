@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from optometry.api.auth import router as auth_router
+from optometry.auth.rate_limit import get_auth_redis
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
 
@@ -12,7 +13,7 @@ from optometry.db.session import get_db
 # creates the shared test fixture.
 @pytest.fixture
 # builds the test client used by the test.
-def client(test_session, monkeypatch):
+def client(test_session, test_redis, monkeypatch):
     monkeypatch.setenv(
         "JWT_SECRET_KEY",
         "test-only-secret-not-for-production",
@@ -25,6 +26,10 @@ def client(test_session, monkeypatch):
     # overrides a dependency during the test.
     def override_db():
         yield test_session
+
+    # the rate limiter must count in the isolated test cache, not the
+    # development one, or counters leak across the whole test run
+    app.dependency_overrides[get_auth_redis] = lambda: test_redis
 
     app.dependency_overrides[get_db] = override_db
 
@@ -161,3 +166,31 @@ def test_inactive_patient_cannot_login(client, test_session):
     )
 
     assert response.status_code == 401
+
+
+# checks the login endpoint rejects a burst of attempts
+def test_login_rate_limit_rejects_a_burst(client):
+    payload = {
+        "email": "burst@example.com",
+        "password": "wrong-password",
+    }
+
+    statuses = [client.post("/auth/login", json=payload).status_code for _ in range(11)]
+
+    # ten attempts are answered on their merits, the eleventh is throttled
+    assert 429 not in statuses[:10]
+    assert statuses[10] == 429
+
+
+# checks registration is throttled more tightly than login
+def test_register_rate_limit_rejects_a_burst(client):
+    statuses = [
+        client.post(
+            "/auth/register",
+            json=registration_payload(email=f"burst-{index}@example.com"),
+        ).status_code
+        for index in range(6)
+    ]
+
+    assert 429 not in statuses[:5]
+    assert statuses[5] == 429

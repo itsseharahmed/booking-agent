@@ -8,6 +8,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 
+// The dashboard loads appointments and clinics after sign-in, so the
+// stub must answer each path with the shape that endpoint returns.
+function createFetchStub() {
+  return vi.fn((input: string) => {
+    if (input.startsWith("/auth/login")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ access_token: "test-patient-jwt" }),
+      });
+    }
+
+    if (input.startsWith("/appointments")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => [],
+      });
+    }
+
+    if (input.startsWith("/clinics")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => [],
+      });
+    }
+
+    return Promise.reject(new Error(`Unexpected request: ${input}`));
+  });
+}
+
 describe("Authenticated application routing", () => {
   beforeEach(() => {
     window.history.replaceState({}, "", "/");
@@ -26,13 +58,7 @@ describe("Authenticated application routing", () => {
   });
 
   it("logs in and displays the patient dashboard", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ access_token: "test-patient-jwt" }),
-      }),
-    );
+    vi.stubGlobal("fetch", createFetchStub());
 
     render(<App />);
 
@@ -49,7 +75,7 @@ describe("Authenticated application routing", () => {
     await waitFor(() => {
       expect(
         screen.getByRole("heading", {
-          name: /a simpler way to manage your eye care/i,
+          name: /your eye care, all in one place/i,
         }),
       ).toBeInTheDocument();
     });

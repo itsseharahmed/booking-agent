@@ -57,15 +57,29 @@ async function getJson<T>(
   return (await response.json()) as T;
 }
 
+async function getList<T>(
+  fetcher: AuthenticatedFetch,
+  path: string,
+): Promise<T[]> {
+  const data = await getJson<unknown>(fetcher, path);
+
+  // a 200 response with an unexpected shape must not crash the page
+  if (!Array.isArray(data)) {
+    throw new Error("Received an unexpected response from the server.");
+  }
+
+  return data as T[];
+}
+
 export const patientApi = {
   appointments: (fetcher: AuthenticatedFetch) =>
-    getJson<Appointment[]>(fetcher, "/appointments"),
+    getList<Appointment>(fetcher, "/appointments"),
 
   clinics: (fetcher: AuthenticatedFetch) =>
-    getJson<Clinic[]>(fetcher, "/clinics?active_only=true"),
+    getList<Clinic>(fetcher, "/clinics?active_only=true"),
 
   services: (fetcher: AuthenticatedFetch) =>
-    getJson<AppointmentService[]>(
+    getList<AppointmentService>(
       fetcher,
       "/services?active_only=true",
     ),

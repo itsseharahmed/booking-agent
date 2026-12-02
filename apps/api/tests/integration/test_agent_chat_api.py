@@ -6,9 +6,15 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.orm import Session
 
-from optometry.api.agent_chat import router
+from optometry.api.agent_chat import (
+    enforce_chat_rate_limit,
+    get_agent_graph,
+    get_chat_redis,
+    router,
+)
 from optometry.auth.dependencies import get_current_patient
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
@@ -52,7 +58,6 @@ def create_test_patient(db: Session, email: str) -> Patient:
 # checks messages persist across separate HTTP requests
 def test_chat_preserves_conversation(
     test_session: Session,
-    monkeypatch: Any,
 ) -> None:
     patient = create_test_patient(
         test_session,
@@ -61,17 +66,11 @@ def test_chat_preserves_conversation(
 
     graph = FakeGraph()
 
-    monkeypatch.setattr(
-        "optometry.api.agent_chat.create_agent_model",
-        lambda: object(),
-    )
-    monkeypatch.setattr(
-        "optometry.api.agent_chat.build_read_only_graph",
-        lambda _model: graph,
-    )
-
     app = FastAPI()
     app.include_router(router)
+
+    app.dependency_overrides[get_agent_graph] = lambda: graph
+    app.dependency_overrides[enforce_chat_rate_limit] = lambda: None
 
     app.dependency_overrides[get_db] = lambda: test_session
     app.dependency_overrides[get_current_patient] = lambda: patient
@@ -105,7 +104,6 @@ def test_chat_preserves_conversation(
 # checks patients have isolated conversation histories
 def test_chat_isolates_patients(
     test_session: Session,
-    monkeypatch: Any,
 ) -> None:
     patient_a = create_test_patient(
         test_session,
@@ -118,17 +116,11 @@ def test_chat_isolates_patients(
 
     graph = FakeGraph()
 
-    monkeypatch.setattr(
-        "optometry.api.agent_chat.create_agent_model",
-        lambda: object(),
-    )
-    monkeypatch.setattr(
-        "optometry.api.agent_chat.build_read_only_graph",
-        lambda _model: graph,
-    )
-
     app = FastAPI()
     app.include_router(router)
+
+    app.dependency_overrides[get_agent_graph] = lambda: graph
+    app.dependency_overrides[enforce_chat_rate_limit] = lambda: None
 
     current_patient = {"value": patient_a}
 
@@ -186,6 +178,7 @@ def test_agent_chat_rejects_invalid_message() -> None:
     app.dependency_overrides[get_current_patient] = lambda: type(
         "PatientStub", (), {"id": 7}
     )()
+    app.dependency_overrides[enforce_chat_rate_limit] = lambda: None
 
     with TestClient(app) as client:
         response = client.post(
@@ -202,7 +195,6 @@ def test_agent_chat_rejects_invalid_message() -> None:
 # checks chat confirmation never reports an executed booking
 def test_chat_cannot_confirm_booking(
     test_session: Session,
-    monkeypatch: Any,
 ) -> None:
     patient = create_test_patient(
         test_session,
@@ -222,17 +214,11 @@ def test_chat_cannot_confirm_booking(
                 ]
             }
 
-    monkeypatch.setattr(
-        "optometry.api.agent_chat.create_agent_model",
-        lambda: object(),
-    )
-    monkeypatch.setattr(
-        "optometry.api.agent_chat.build_read_only_graph",
-        lambda _model: MisleadingGraph(),
-    )
-
     app = FastAPI()
     app.include_router(router)
+
+    app.dependency_overrides[get_agent_graph] = MisleadingGraph
+    app.dependency_overrides[enforce_chat_rate_limit] = lambda: None
 
     app.dependency_overrides[get_db] = lambda: test_session
     app.dependency_overrides[get_current_patient] = lambda: patient
@@ -246,3 +232,79 @@ def test_chat_cannot_confirm_booking(
     assert response.status_code == 200
     assert "has not been booked" in response.json()["response"]
     assert response.json()["proposal"] is None
+
+
+# checks the rate limit rejects a patient who exceeds the window allowance
+def test_chat_rate_limit_rejects_excess_requests(
+    test_session: Session,
+    monkeypatch: Any,
+) -> None:
+    patient = create_test_patient(
+        test_session,
+        f"agent-rate-{uuid4()}@example.com",
+    )
+
+    class CountingRedis:
+        def __init__(self) -> None:
+            self.count = 0
+
+        def eval(self, script: str, numkeys: int, *args: Any) -> list[int]:
+            self.count += 1
+            return [self.count, 30]
+
+    monkeypatch.setattr("optometry.api.agent_chat.CHAT_RATE_LIMIT", 2)
+
+    # one shared counter: a per-request instance would reset the window
+    counter = CountingRedis()
+    graph = FakeGraph()
+
+    app = FastAPI()
+    app.include_router(router)
+
+    app.dependency_overrides[get_db] = lambda: test_session
+    app.dependency_overrides[get_current_patient] = lambda: patient
+    app.dependency_overrides[get_agent_graph] = lambda: graph
+    app.dependency_overrides[get_chat_redis] = lambda: counter
+
+    with TestClient(app) as client:
+        first = client.post("/agent/chat", json={"message": "One"})
+        second = client.post("/agent/chat", json={"message": "Two"})
+        third = client.post("/agent/chat", json={"message": "Three"})
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert third.status_code == 429
+    assert third.headers["Retry-After"] == "30"
+    assert counter.count == 3
+    # the rejected request never reached the model
+    assert len(graph.calls) == 2
+
+
+# checks an unreachable limiter rejects the request instead of calling the model
+def test_chat_rejects_request_when_limiter_unavailable(
+    test_session: Session,
+) -> None:
+    patient = create_test_patient(
+        test_session,
+        f"agent-rate-down-{uuid4()}@example.com",
+    )
+
+    class BrokenRedis:
+        def eval(self, script: str, numkeys: int, *args: Any) -> list[int]:
+            raise RedisConnectionError("redis is down")
+
+    graph = FakeGraph()
+
+    app = FastAPI()
+    app.include_router(router)
+
+    app.dependency_overrides[get_db] = lambda: test_session
+    app.dependency_overrides[get_current_patient] = lambda: patient
+    app.dependency_overrides[get_agent_graph] = lambda: graph
+    app.dependency_overrides[get_chat_redis] = BrokenRedis
+
+    with TestClient(app) as client:
+        response = client.post("/agent/chat", json={"message": "Hello"})
+
+    assert response.status_code == 503
+    assert graph.calls == []

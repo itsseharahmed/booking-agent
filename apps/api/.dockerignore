@@ -1,0 +1,15 @@
+# Build context is apps/api; keep the image to the package and its migrations.
+.venv
+.venv-prod
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+tests
+logs
+.env
+.env.*
+*.md
+Dockerfile
+.dockerignore

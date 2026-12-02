@@ -7,7 +7,7 @@ from optometry.agent.tools.registry import get_read_only_tools
 def test_read_only_tool_registry() -> None:
     tools = get_read_only_tools()
 
-    assert len(tools) == 7
+    assert len(tools) == 8
     assert {tool.name for tool in tools} == {
         "list_active_clinics",
         "list_active_optometrists",
@@ -16,7 +16,22 @@ def test_read_only_tool_registry() -> None:
         "propose_booking",
         "propose_cancellation",
         "get_clinic_knowledge",
+        "search_clinic_knowledge",
     }
+
+
+# checks the knowledge search tool describes what it can answer
+def test_knowledge_search_tool_is_documented() -> None:
+    tool = next(
+        candidate
+        for candidate in get_read_only_tools()
+        if candidate.name == "search_clinic_knowledge"
+    )
+
+    description = (tool.description or "").lower()
+
+    for topic in ("hours", "insurance", "services", "location"):
+        assert topic in description
 
 
 # checks write tools are not exposed

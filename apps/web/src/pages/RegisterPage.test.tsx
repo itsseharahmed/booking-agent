@@ -13,17 +13,43 @@ describe("Patient registration", () => {
   });
 
   it("registers and signs in a new patient", async () => {
-    const mockFetch = vi.fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 201,
-        json: async () => ({ id: 1 }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ access_token: "test-jwt" }),
-      });
+    const calls: string[] = [];
+
+    // registration is followed by login, then by the dashboard's data load
+    const mockFetch = vi.fn((input: string, init?: RequestInit) => {
+      calls.push(input);
+
+      if (input.startsWith("/auth/register")) {
+        return Promise.resolve({
+          ok: true,
+          status: 201,
+          json: async () => ({ id: 1 }),
+        });
+      }
+
+      if (input.startsWith("/auth/login")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ access_token: "test-jwt" }),
+        });
+      }
+
+      if (
+        input.startsWith("/appointments") ||
+        input.startsWith("/clinics")
+      ) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => [],
+        });
+      }
+
+      return Promise.reject(
+        new Error(`Unexpected request: ${input} ${String(init?.method)}`),
+      );
+    });
 
     vi.stubGlobal("fetch", mockFetch);
 
@@ -49,12 +75,14 @@ describe("Patient registration", () => {
     await waitFor(() => {
       expect(
         screen.getByRole("heading", {
-          name: /a simpler way to manage your eye care/i,
+          name: /your eye care, all in one place/i,
         }),
       ).toBeInTheDocument();
     });
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(calls[0]).toBe("/auth/register");
+    expect(calls[1]).toBe("/auth/login");
+
     expect(mockFetch).toHaveBeenNthCalledWith(
       1,
       "/auth/register",

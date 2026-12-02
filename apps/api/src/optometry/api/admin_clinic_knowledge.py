@@ -1,5 +1,6 @@
 """Authenticated clinic knowledge management."""
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,6 +10,8 @@ from optometry.auth.admin_dependencies import get_current_admin
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.db.session import get_db
+from optometry.knowledge.embeddings import Embedder, get_embedder
+from optometry.knowledge.indexing import reindex_clinic_knowledge
 from optometry.schemas.clinic_knowledge import (
     ClinicKnowledgeRead,
     ClinicKnowledgeUpdate,
@@ -20,7 +23,17 @@ router = APIRouter(
     dependencies=[Depends(get_current_admin)],
 )
 
+logger = logging.getLogger(__name__)
+
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+# provides the embedder used to refresh the search index
+def get_knowledge_embedder() -> Embedder:
+    return get_embedder()
+
+
+KnowledgeEmbedder = Annotated[Embedder, Depends(get_knowledge_embedder)]
 
 
 @router.get(
@@ -57,6 +70,7 @@ def update_admin_clinic_knowledge(
     clinic_id: int,
     payload: ClinicKnowledgeUpdate,
     db: DbSession,
+    embedder: KnowledgeEmbedder,
 ) -> ClinicKnowledge:
     # check the parent clinic before updating
     if db.get(Clinic, clinic_id) is None:
@@ -77,5 +91,14 @@ def update_admin_clinic_knowledge(
 
     db.commit()
     db.refresh(knowledge)
+
+    # the saved text is authoritative, so indexing must not fail the write
+    try:
+        reindex_clinic_knowledge(db, embedder=embedder, clinic_id=clinic_id)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to reindex clinic knowledge for clinic %s", clinic_id)
 
     return knowledge

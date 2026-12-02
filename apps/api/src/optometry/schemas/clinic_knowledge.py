@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ClinicKnowledgeUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    hours_info: str | None = Field(default=None, max_length=2000)
     insurance_info: str | None = Field(default=None, max_length=2000)
     parking_info: str | None = Field(default=None, max_length=2000)
     accessibility_info: str | None = Field(default=None, max_length=2000)
