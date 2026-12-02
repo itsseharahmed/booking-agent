@@ -21,6 +21,26 @@ export default defineConfig({
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },
+      "/appointments": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
+      "/clinics": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
+      "/services": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
+      "/admin/auth": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
+      "/admin/clinics": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
     },
   },
 });

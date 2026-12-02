@@ -104,6 +104,10 @@ describe("App", () => {
   vi.mock("../auth/AuthContext", () => ({
   useAuth: () => ({
     token: "patient-test-token",
+    authenticatedFetch: (
+      input: string,
+      init?: RequestInit,
+    ) => fetch(input, init),
     logout: vi.fn(),
   }),
 }));

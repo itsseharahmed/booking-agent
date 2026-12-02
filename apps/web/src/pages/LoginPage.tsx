@@ -88,6 +88,9 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
+          <p className="auth-switch">
+            New here? <Link to="/register">Create an account</Link>
+          </p>
         </div>
 
         <p className="auth-footer">

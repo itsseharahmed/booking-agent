@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from "react";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import "../App.css";
 import { useAuth } from "../auth/AuthContext";
+import ChatMessage from "../components/ChatMessage";
 
 type BookingProposal = {
   action: "book";
@@ -32,25 +34,29 @@ type PreparedConfirmation = {
   details: Record<string, string | number>;
 };
 
-type ChatMessage = {
+type ConversationMessage = {
   role: "patient" | "assistant";
   content: string;
 };
 
+type AuthenticatedFetch = (
+  input: string,
+  init?: RequestInit,
+) => Promise<Response>;
+
 async function apiRequest<T>(
+  authenticatedFetch: AuthenticatedFetch,
   path: string,
-  token: string,
   body?: unknown,
 ): Promise<T> {
-  const response = await fetch(path, {
+  const response = await authenticatedFetch(path, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(body === undefined
-        ? {}
-        : { "Content-Type": "application/json" }),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined
+      ? {}
+      : {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
   });
 
   if (!response.ok) {
@@ -72,11 +78,42 @@ async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
+function formatDetail(
+  key: string,
+  value: string | number,
+): string {
+  if (key === "start_at" || key === "end_at") {
+    const date = new Date(String(value));
+
+    if (!Number.isNaN(date.getTime())) {
+      return new Intl.DateTimeFormat("en-CA", {
+        dateStyle: "full",
+        timeStyle: "short",
+        timeZone: "America/Toronto",
+      }).format(date);
+    }
+  }
+
+  if (key === "appointment_price") {
+    const price = Number(value);
+
+    if (Number.isFinite(price)) {
+      return new Intl.NumberFormat("en-CA", {
+        style: "currency",
+        currency: "CAD",
+      }).format(price);
+    }
+  }
+
+  return String(value);
+}
+
 function App() {
-  const { token } = useAuth();
+  const { token, authenticatedFetch } = useAuth();
+
   const [message, setMessage] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [prepared, setPrepared] = useState<PreparedConfirmation | null>(null);
   const [approved, setApproved] = useState(false);
@@ -84,10 +121,21 @@ function App() {
   const [error, setError] = useState("");
   const [result, setResult] = useState("");
 
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView?.({
+      behavior: "smooth",
+      block: "end",
+    });
+  }, [messages]);
+
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!message.trim() || !token || busy) return;
+    if (!message.trim() || !token || busy || prepared) {
+      return;
+    }
 
     const userMessage = message.trim();
 
@@ -95,8 +143,6 @@ function App() {
     setError("");
     setResult("");
     setProposal(null);
-    setPrepared(null);
-    setApproved(false);
     setMessage("");
 
     setMessages((previous) => [
@@ -106,23 +152,29 @@ function App() {
 
     try {
       const data = await apiRequest<ChatResponse>(
+        authenticatedFetch,
         "/agent/chat",
-        token ?? "",
         {
           message: userMessage,
-          ...(conversationId ? { conversation_id: conversationId } : {}),
+          ...(conversationId
+            ? { conversation_id: conversationId }
+            : {}),
         },
       );
 
       setConversationId(data.conversation_id);
+
       setMessages((previous) => [
         ...previous,
         { role: "assistant", content: data.response },
       ]);
+
       setProposal(data.proposal);
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Chat request failed",
+        cause instanceof Error
+          ? cause.message
+          : "Chat request failed",
       );
     } finally {
       setBusy(false);
@@ -130,15 +182,17 @@ function App() {
   }
 
   async function prepareAction() {
-    if (!proposal || busy) return;
+    if (!proposal || !token || busy) {
+      return;
+    }
 
     setBusy(true);
     setError("");
 
     try {
       const data = await apiRequest<PreparedConfirmation>(
+        authenticatedFetch,
         "/agent/confirmations/prepare",
-        token ?? "",
         proposal,
       );
 
@@ -157,23 +211,31 @@ function App() {
   }
 
   async function approveAction() {
-    if (!prepared || busy) return;
+    if (!prepared || !token || busy) {
+      return;
+    }
 
     setBusy(true);
     setError("");
 
     try {
-      await apiRequest<{ approved: boolean }>(
+      const data = await apiRequest<{ approved: boolean }>(
+        authenticatedFetch,
         `/agent/confirmations/${encodeURIComponent(
           prepared.confirmation_token,
         )}/approve`,
-        token ?? "",
       );
+
+      if (!data.approved) {
+        throw new Error("The confirmation was not approved.");
+      }
 
       setApproved(true);
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : "Approval failed",
+        cause instanceof Error
+          ? cause.message
+          : "Approval failed",
       );
     } finally {
       setBusy(false);
@@ -181,26 +243,39 @@ function App() {
   }
 
   async function executeAction() {
-    if (!prepared || !approved || busy) return;
+    if (!prepared || !approved || !token || busy) {
+      return;
+    }
 
     setBusy(true);
     setError("");
 
     try {
       const data = await apiRequest<Record<string, unknown>>(
+        authenticatedFetch,
         `/agent/confirmations/${encodeURIComponent(
           prepared.confirmation_token,
         )}/execute/${prepared.action}`,
-        token ?? "",
       );
 
       const appointmentId = data.appointment_id;
 
-      setResult(
+      if (
+        (typeof appointmentId !== "number" &&
+          typeof appointmentId !== "string") ||
+        !appointmentId
+      ) {
+        throw new Error(
+          "The server did not return an appointment ID. Check your appointments before booking again.",
+        );
+      }
+
+      const successMessage =
         prepared.action === "book"
           ? `Appointment ${appointmentId} booked successfully.`
-          : `Appointment ${appointmentId} cancelled successfully.`,
-      );
+          : `Appointment ${appointmentId} cancelled successfully.`;
+
+      setResult(successMessage);
 
       setMessages((previous) => [
         ...previous,
@@ -208,21 +283,23 @@ function App() {
           role: "assistant",
           content:
             prepared.action === "book"
-              ? `Booking completed. Appointment ID: ${appointmentId}.`
-              : `Cancellation completed. Appointment ID: ${appointmentId}.`,
+              ? `**Booking completed.** Appointment ID: ${appointmentId}.`
+              : `**Cancellation completed.** Appointment ID: ${appointmentId}.`,
         },
       ]);
 
       setPrepared(null);
       setApproved(false);
+      setProposal(null);
       setConversationId(null);
-    } catch (cause) {
+    } catch {
+      //a failed response does not prove the database write failed
+      //do not automatically retry while idempotency is deferred
       setError(
-        cause instanceof Error ? cause.message : "Execution failed",
+        "The booking server did not confirm the result. " +
+          "Check your appointments before attempting this action again.",
       );
 
-      //execution may have succeeded even if the response was lost
-      //never automatically retry an uncertain write
       setPrepared(null);
       setApproved(false);
     } finally {
@@ -232,51 +309,116 @@ function App() {
 
   return (
     <main className="booking-app">
-      <h1>Optometry Booking</h1>
-      <p>Authenticated appointment assistant</p>
+      <header className="assistant-page-heading">
+        <span className="site-eyebrow">
+          APPOINTMENT ASSISTANT
+        </span>
+
+        <h1>Let's find the right appointment.</h1>
+
+        <p>
+          Tell us what you need. We'll guide you through scheduling
+          and confirmation.
+        </p>
+      </header>
 
       <section className="panel">
-        <h2>Appointment assistant</h2>
+        <div
+          className="assistant-conversation"
+          aria-label="Appointment conversation"
+          aria-live="polite"
+          aria-relevant="additions"
+        >
+          {messages.length === 0 && (
+            <div className="assistant-welcome">
+              <span className="site-eyebrow">
+                LET'S GET STARTED
+              </span>
 
-        <div className="chat-history" aria-label="Conversation">
+              <h2>How can I help with your eye care?</h2>
+
+              <p>
+                Ask me to find an available appointment,
+                explore clinics, or help with an existing booking.
+              </p>
+
+              <p className="assistant-example">
+                Try: "Show me available eye exams this week."
+              </p>
+            </div>
+          )}
+
           {messages.map((item, index) => (
-            <p key={index} className={`chat-message ${item.role}`}>
-              <strong>
-                {item.role === "patient" ? "You" : "Assistant"}:
-              </strong>{" "}
-              {item.content}
-            </p>
+            <ChatMessage
+              key={index}
+              role={item.role}
+              content={item.content}
+            />
           ))}
+
+          {busy && (
+            <div className="assistant-working" role="status">
+              Processing your request…
+            </div>
+          )}
+
+          <div ref={chatEndRef} />
         </div>
 
-        <form onSubmit={(event) => void sendMessage(event)}>
-          <label htmlFor="chat-message">Your message</label>
+        <form
+          className="assistant-composer"
+          onSubmit={(event) => void sendMessage(event)}
+        >
+          <label htmlFor="chat-message">
+            Your message
+          </label>
+
           <textarea
             id="chat-message"
             value={message}
             onChange={(event) => setMessage(event.target.value)}
-            placeholder="I want to book an eye exam"
+            placeholder="Ask about appointments, availability, or clinics..."
             rows={3}
             maxLength={2000}
+            disabled={busy || Boolean(prepared)}
           />
 
-          <button
-            type="submit"
-            disabled={busy || !token || !message.trim()}
-          >
-            Send message
-          </button>
+          <div className="assistant-composer-footer">
+            <span>
+              {prepared
+                ? "Review or dismiss the pending confirmation to continue."
+                : "Appointments require your approval before booking."}
+            </span>
+
+            <button
+              type="submit"
+              disabled={
+                busy ||
+                !token ||
+                !message.trim() ||
+                Boolean(prepared)
+              }
+            >
+              {busy ? "Working..." : "Send message"}
+            </button>
+          </div>
         </form>
       </section>
 
       {proposal && (
-        <section className="panel">
-          <h2>Proposed action</h2>
+        <section className="assistant-action-panel">
+          <span className="site-eyebrow">NEXT STEP</span>
+
+          <h2>
+            {proposal.action === "book"
+              ? "Review your appointment"
+              : "Review your cancellation"}
+          </h2>
 
           <p>
-            The agent proposed a{" "}
-            {proposal.action === "book" ? "booking" : "cancellation"}.
-            The backend must verify it before approval.
+            {proposal.action === "book"
+              ? "We found a proposed appointment. We'll verify the time and price before you confirm."
+              : "We'll verify that this appointment belongs to you before you confirm the cancellation."}
           </p>
 
           <button
@@ -286,33 +428,59 @@ function App() {
           >
             Validate proposal
           </button>
+
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => setProposal(null)}
+          >
+            Dismiss
+          </button>
         </section>
       )}
 
       {prepared && (
-        <section className="panel">
-          <h2>Review confirmed details</h2>
+        <section className="assistant-action-panel">
+          <span className="site-eyebrow">
+            CONFIRMATION REQUIRED
+          </span>
+
+          <h2>
+            {prepared.action === "book"
+              ? "Confirm appointment details"
+              : "Confirm cancellation details"}
+          </h2>
 
           <p>
             <strong>Action:</strong>{" "}
-            {prepared.action === "book" ? "Book appointment" : "Cancel appointment"}
+            {prepared.action === "book"
+              ? "Book appointment"
+              : "Cancel appointment"}
           </p>
 
           <dl className="confirmation-details">
-            {Object.entries(prepared.details).map(([key, value]) => (
-              <div key={key}>
-                <dt>{key.replaceAll("_", " ")}</dt>
-                <dd>{String(value)}</dd>
-              </div>
-            ))}
+            {Object.entries(prepared.details).map(
+              ([key, value]) => (
+                <div key={key}>
+                  <dt>{key.replaceAll("_", " ")}</dt>
+                  <dd>{formatDetail(key, value)}</dd>
+                </div>
+              ),
+            )}
           </dl>
 
           {prepared.action === "book" && (
             <p className="hint">
-              Review the appointment date, provider, service, and price.
-              Approval expires after {prepared.expires_in_seconds} seconds.
+              Review the appointment date, provider,
+              service, and price before approving.
             </p>
           )}
+
+          <p className="hint">
+            Confirmation expires after{" "}
+            {prepared.expires_in_seconds} seconds.
+          </p>
 
           {!approved ? (
             <button
@@ -348,8 +516,17 @@ function App() {
         </section>
       )}
 
-      {error && <p role="alert" className="error">{error}</p>}
-      {result && <p role="status" className="success">{result}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+
+      {result && (
+        <p role="status" className="success">
+          {result}
+        </p>
+      )}
     </main>
   );
 }

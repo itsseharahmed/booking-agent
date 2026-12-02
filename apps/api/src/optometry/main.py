@@ -11,6 +11,9 @@ from optometry.api.llm import router as llm_router
 from optometry.api.optometrists import router as optometrists_router
 from optometry.api.schedules import router as schedules_router
 from optometry.api.services import router as services_router
+from optometry.api.clinic_knowledge import (
+    router as clinic_knowledge_router,
+)
 
 # creates the api application.
 app = FastAPI(
@@ -33,6 +36,7 @@ app.include_router(llm_router)
 app.include_router(agent_confirmations_router)
 app.include_router(agent_chat_router)
 app.include_router(admin_clinic_knowledge_router)
+app.include_router(clinic_knowledge_router)
 
 
 @app.get("/")

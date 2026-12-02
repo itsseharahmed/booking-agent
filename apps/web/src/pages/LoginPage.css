@@ -107,3 +107,35 @@
     padding: 30px 24px;
   }
 }
+
+.auth-name-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.auth-help {
+  margin: 8px 0 0;
+  color: #77847a;
+  font-size: 12px;
+}
+
+.auth-switch {
+  margin: 24px 0 0;
+  color: #77847a;
+  font-size: 13px;
+  text-align: center;
+}
+
+.auth-switch a {
+  color: #243630;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .auth-name-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
