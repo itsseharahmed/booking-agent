@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 
+from optometry.db.models.appointment_service import AppointmentService
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.knowledge.embeddings import (
@@ -14,6 +15,7 @@ from optometry.knowledge.embeddings import (
 from optometry.knowledge.indexing import (
     INDEXED_FIELDS,
     build_location_chunk,
+    build_service_chunks,
     chunk_clinic_knowledge,
     reindex_clinic_knowledge,
 )
@@ -277,3 +279,70 @@ def test_deterministic_embedder_orders_by_overlap() -> None:
         return sum(a * b for a, b in zip(left, right, strict=True))
 
     assert dot(query, related) > dot(query, unrelated)
+
+
+# checks each bookable service becomes one fragment
+def test_service_chunks_are_derived_from_the_catalogue() -> None:
+    services = [
+        AppointmentService(
+            id=1,
+            name="Diabetic Eye Exam",
+            summary="Screening for patients with diabetes.",
+            description="A diabetic eye exam looks for retinal changes.",
+        ),
+        AppointmentService(
+            id=2,
+            name="Pre-School Vision Screening",
+            summary="A vision check for young children.",
+            description=None,
+        ),
+    ]
+
+    chunks = build_service_chunks(services)
+
+    assert chunks == [
+        (
+            "service:1",
+            "Diabetic Eye Exam. A diabetic eye exam looks for retinal changes.",
+        ),
+        (
+            "service:2",
+            "Pre-School Vision Screening. A vision check for young children.",
+        ),
+    ]
+
+
+# checks a service with no text still produces a fragment with its name
+def test_service_chunk_falls_back_to_the_name() -> None:
+    chunks = build_service_chunks(
+        [
+            AppointmentService(
+                id=7,
+                name="Contact Lens Fitting",
+                summary=None,
+                description=None,
+            )
+        ]
+    )
+
+    assert chunks == [("service:7", "Contact Lens Fitting.")]
+
+
+# checks derived service fragments cannot collide with a practice topic
+def test_service_fields_cannot_collide_with_topic_slugs() -> None:
+    import re
+
+    from optometry.schemas.practice_knowledge import TOPIC_PATTERN
+
+    field, _ = build_service_chunks(
+        [
+            AppointmentService(
+                id=1,
+                name="Comprehensive Eye Exam",
+                summary=None,
+                description=None,
+            )
+        ]
+    )[0]
+
+    assert re.match(TOPIC_PATTERN, field) is None

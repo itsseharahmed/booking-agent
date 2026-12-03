@@ -1,16 +1,24 @@
 """Seed Dr. Shaikh's practice information and the HavenView Optics clinic.
 
-Idempotent: re-running updates the existing rows rather than duplicating
-them, then rebuilds the search index.
+Safe by default: existing rows are left exactly as they are, so running
+this after an administrator has edited anything in the admin pages cannot
+overwrite their work. Only missing rows are created.
 
-    python scripts/seed_practice_data.py
+    python scripts/seed_practice_data.py            # add what is missing
+    python scripts/seed_practice_data.py --force    # reset to this file
+
+--force overwrites administrator edits, recreates topics they deleted,
+reactivates services they deactivated, and deactivates services they
+added. Use it to establish the canonical content, not as maintenance.
 """
 
+import argparse
 import logging
 import sys
 
 from sqlalchemy import select
 
+from optometry.db.models.appointment_service import AppointmentService
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.db.models.practice_knowledge import PracticeKnowledge
@@ -105,7 +113,7 @@ PRACTICE_KNOWLEDGE = (
         "private_insurance",
         "Private and workplace insurance",
         (
-            "Other insurance plans are accepted, including Green Shield. "
+            "Other insurance plans are accepted, including Green Shield, SunLife, Blue Cross etc . "
             "Coverage is confirmed at check-in."
         ),
     ),
@@ -121,8 +129,7 @@ PRACTICE_KNOWLEDGE = (
         "cancellation",
         "Cancelling or rescheduling an appointment",
         (
-            "There is no cancellation fee. Because missed appointments are "
-            "common, at least 24 hours of notice is appreciated when cancelling "
+            "There is no cancellation fee. However, at least 24 hours of notice is appreciated when cancelling "
             "or rescheduling."
         ),
     ),
@@ -136,12 +143,76 @@ PRACTICE_KNOWLEDGE = (
     ),
 )
 
-# coarse topics from the first seed, replaced by the finer ones above
+# coarse topics from the first seed, replaced by the finer ones above,
+# plus the per-service topics now derived from the bookable catalogue
 SUPERSEDED_TOPICS = (
     "about_optometrist",
     "services",
     "insurance_coverage",
     "appointment_policy",
+    "service_eye_exam",
+    "service_diabetic",
+    "service_children",
+    "service_laser",
+    "service_disease",
+)
+
+# The bookable catalogue, which is also the source of every service
+# answer the assistant gives. summary is the one-line version used when
+# listing them all; description is given only when a patient asks about
+# that service.
+SERVICES = (
+    (
+        "Comprehensive Eye Exam",
+        "A full assessment of your vision and overall eye health.",
+        (
+            "A comprehensive eye exam checks your vision and the health of "
+            "your eyes. It covers your prescription, eye coordination and "
+            "focusing, and an assessment of the internal and external "
+            "health of the eye, including screening for conditions that "
+            "have no early symptoms."
+        ),
+    ),
+    (
+        "Diabetic Eye Exam",
+        "Eye screening for patients living with diabetes.",
+        (
+            "A diabetic eye exam looks for changes in the retina and blood "
+            "vessels caused by diabetes, which can develop before any "
+            "change in vision is noticed. Patients with diabetes are "
+            "covered by OHIP for this exam at any age."
+        ),
+    ),
+    (
+        "Pre-School Vision Screening",
+        "A vision check for young children before they start school.",
+        (
+            "Pre-school vision screening checks a young child's sight, eye "
+            "alignment and focusing before they start school, when vision "
+            "problems are most treatable and a child is unlikely to report "
+            "them."
+        ),
+    ),
+    (
+        "Laser Vision Correction Co-Management",
+        "Assessment and follow-up care around laser eye surgery.",
+        (
+            "Co-management covers the assessment beforehand and the "
+            "follow-up visits afterwards for laser vision correction. "
+            "Dr. Shaikh works alongside the surgical centre and handles "
+            "the care that happens outside the procedure itself."
+        ),
+    ),
+    (
+        "Eye Disease Management and Referral",
+        "Ongoing care for eye disease, with referral when needed.",
+        (
+            "Eye disease management covers monitoring and treatment of "
+            "conditions affecting the eye, and referral to an "
+            "ophthalmologist when a condition needs surgical or "
+            "specialist care."
+        ),
+    ),
 )
 
 CLINIC_NAME = "HavenView Optics"
@@ -168,19 +239,29 @@ CLINIC_KNOWLEDGE = {
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="overwrite existing rows, discarding administrator edits",
+    )
+    args = parser.parse_args()
+    force = bool(args.force)
+
     embedder = get_embedder()
+    skipped = 0
 
     with SessionLocal() as session:
-        # practice-wide topics, keyed by topic so reruns update in place
-        # remove the coarse topics this seed replaces
-        for topic in SUPERSEDED_TOPICS:
-            stale = session.get(PracticeKnowledge, topic)
+        # the coarse topics this seed replaced; removing them discards
+        # content, so it only happens on an explicit reset
+        if force:
+            for topic in SUPERSEDED_TOPICS:
+                stale = session.get(PracticeKnowledge, topic)
 
-            if stale is not None:
-                session.delete(stale)
-                logger.info("Removed superseded topic: %s", topic)
+                if stale is not None:
+                    session.delete(stale)
+                    logger.info("Removed superseded topic: %s", topic)
 
-        # practice-wide topics, keyed by topic so reruns update in place
         for topic, title, content in PRACTICE_KNOWLEDGE:
             record = session.get(PracticeKnowledge, topic)
 
@@ -193,10 +274,59 @@ def main() -> int:
                     )
                 )
                 logger.info("Added practice topic: %s", topic)
-            else:
+
+            elif force:
                 record.title = title
                 record.content = content
-                logger.info("Updated practice topic: %s", topic)
+                logger.info("Overwrote practice topic: %s", topic)
+
+            else:
+                skipped += 1
+
+        # the bookable catalogue, matched on service name
+        wanted = {name for name, _, _ in SERVICES}
+
+        for name, summary, description in SERVICES:
+            service = session.execute(
+                select(AppointmentService).where(AppointmentService.name == name)
+            ).scalar_one_or_none()
+
+            if service is None:
+                session.add(
+                    AppointmentService(
+                        name=name,
+                        summary=summary,
+                        description=description,
+                        is_active=True,
+                    )
+                )
+                logger.info("Added service: %s", name)
+
+            elif force:
+                service.summary = summary
+                service.description = description
+                service.is_active = True
+                logger.info("Overwrote service: %s", name)
+
+            else:
+                skipped += 1
+
+        # Any other active service may be a testing leftover or one an
+        # administrator added, and this cannot tell them apart, so it
+        # only runs on an explicit reset. Deactivate rather than delete:
+        # existing appointments reference these rows.
+        if force:
+            leftovers = session.execute(
+                select(AppointmentService).where(
+                    AppointmentService.is_active.is_(True),
+                    AppointmentService.name.notin_(wanted),
+                )
+            ).scalars()
+
+            for service in leftovers:
+                service.is_active = False
+                logger.info("Deactivated service not in this file: %s", service.name)
+
         # the clinic, matched on its name
         clinic = session.execute(
             select(Clinic).where(Clinic.name == CLINIC_NAME)
@@ -206,10 +336,14 @@ def main() -> int:
             clinic = Clinic(name=CLINIC_NAME, **CLINIC_DETAILS)
             session.add(clinic)
             logger.info("Added clinic: %s", CLINIC_NAME)
-        else:
+
+        elif force:
             for field, value in CLINIC_DETAILS.items():
                 setattr(clinic, field, value)
-            logger.info("Updated clinic: %s", CLINIC_NAME)
+            logger.info("Overwrote clinic: %s", CLINIC_NAME)
+
+        else:
+            skipped += 1
 
         session.flush()
 
@@ -219,12 +353,24 @@ def main() -> int:
             knowledge = ClinicKnowledge(clinic_id=clinic.id)
             session.add(knowledge)
 
-        for field, value in CLINIC_KNOWLEDGE.items():
-            setattr(knowledge, field, value)
+            for field, value in CLINIC_KNOWLEDGE.items():
+                setattr(knowledge, field, value)
+
+            logger.info("Added clinic knowledge for %s", CLINIC_NAME)
+
+        elif force:
+            for field, value in CLINIC_KNOWLEDGE.items():
+                setattr(knowledge, field, value)
+
+            logger.info("Overwrote clinic knowledge for %s", CLINIC_NAME)
+
+        else:
+            skipped += 1
 
         session.commit()
 
-        # rebuild both halves of the index
+        # rebuild both halves of the index; this is always safe because
+        # every fragment is derived from the rows above
         practice_count = reindex_practice_knowledge(session, embedder=embedder)
         clinic_count = reindex_clinic_knowledge(
             session,
@@ -234,6 +380,14 @@ def main() -> int:
         session.commit()
 
     logger.info("")
+
+    if skipped and not force:
+        logger.info(
+            "Left %s existing record(s) untouched. Re-run with --force to "
+            "reset them to the content in this file.",
+            skipped,
+        )
+
     logger.info("Indexed %s practice fragment(s).", practice_count)
     logger.info("Indexed %s fragment(s) for %s.", clinic_count, CLINIC_NAME)
 

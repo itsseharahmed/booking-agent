@@ -27,7 +27,7 @@ from optometry.agent.tools.confirmation import (
 from optometry.auth.dependencies import get_current_patient
 from optometry.availability.service import get_availability
 from optometry.booking.service import get_appointment
-from optometry.cache.redis_client import create_redis_client
+from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
 
@@ -44,7 +44,7 @@ TORONTO = ZoneInfo("America/Toronto")
 
 # provides redis for confirmation storage
 def get_confirmation_redis() -> Redis:
-    return create_redis_client()
+    return get_shared_redis_client()
 
 
 RedisClient = Annotated[Redis, Depends(get_confirmation_redis)]

@@ -37,9 +37,7 @@ export default function ClinicsPage() {
       } catch (cause) {
         if (active) {
           setError(
-            cause instanceof Error
-              ? cause.message
-              : "Unable to load clinics.",
+            cause instanceof Error ? cause.message : "Unable to load clinics.",
           );
         }
       } finally {
@@ -90,13 +88,17 @@ export default function ClinicsPage() {
         <span className="site-eyebrow">OUR LOCATIONS</span>
         <h1>Find a clinic.</h1>
         <p>
-          Explore clinic locations, services, and helpful information
-          before booking your visit.
+          Explore clinic locations, services, and helpful information before
+          booking your visit.
         </p>
       </div>
 
       {loading && <p role="status">Loading clinics...</p>}
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
 
       {!loading && clinics.length === 0 && !error && (
         <p>No active clinics are currently available.</p>
@@ -111,9 +113,7 @@ export default function ClinicsPage() {
                 <h2>{clinic.name}</h2>
                 <p>
                   {clinic.address_line1}
-                  {clinic.address_line2
-                    ? `, ${clinic.address_line2}`
-                    : ""}
+                  {clinic.address_line2 ? `, ${clinic.address_line2}` : ""}
                 </p>
                 <p>
                   {clinic.city}, {clinic.province} {clinic.postal_code}
@@ -127,9 +127,7 @@ export default function ClinicsPage() {
                 onClick={() => void viewDetails(clinic.id)}
                 aria-expanded={selectedClinic === clinic.id}
               >
-                {selectedClinic === clinic.id
-                  ? "Hide details"
-                  : "View details"}
+                {selectedClinic === clinic.id ? "Hide details" : "View details"}
               </button>
             </div>
 
@@ -138,20 +136,39 @@ export default function ClinicsPage() {
                 {detailsLoading ? (
                   <p>Loading clinic information...</p>
                 ) : knowledge ? (
-                  <dl>
-                    {[
-                      ["Insurance", knowledge.insurance_info],
-                      ["Parking", knowledge.parking_info],
-                      ["Accessibility", knowledge.accessibility_info],
-                      ["Appointment policy", knowledge.appointment_policy],
-                      ["Additional information", knowledge.additional_info],
-                    ].map(([label, value]) => (
-                      <div key={label}>
-                        <dt>{label}</dt>
-                        <dd>{value || "Information not available."}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  (() => {
+                    // only show fields the clinic has actually filled in
+                    const entries = (
+                      [
+                        ["Opening hours", knowledge.hours_info],
+                        ["Insurance", knowledge.insurance_info],
+                        ["Parking", knowledge.parking_info],
+                        ["Accessibility", knowledge.accessibility_info],
+                        ["Appointment policy", knowledge.appointment_policy],
+                        ["Additional information", knowledge.additional_info],
+                      ] as const
+                    ).filter(([, value]) => Boolean(value?.trim()));
+
+                    if (entries.length === 0) {
+                      return (
+                        <p>
+                          No additional information has been published for this
+                          clinic yet.
+                        </p>
+                      );
+                    }
+
+                    return (
+                      <dl>
+                        {entries.map(([label, value]) => (
+                          <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    );
+                  })()
                 ) : (
                   <p>Clinic information is unavailable.</p>
                 )}
@@ -170,7 +187,11 @@ export default function ClinicsPage() {
         {services.map((service) => (
           <div key={service.id} className="clinic-service">
             <h3>{service.name}</h3>
-            {service.description && <p>{service.description}</p>}
+            {/* the portal shows the full description, not the one-line
+                summary the assistant uses when listing services */}
+            {(service.description ?? service.summary) && (
+              <p>{service.description ?? service.summary}</p>
+            )}
           </div>
         ))}
         {!loading && services.length === 0 && !error && (

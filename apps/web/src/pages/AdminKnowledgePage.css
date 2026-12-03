@@ -15,7 +15,9 @@
 
 .admin-header h1 {
   margin: 13px 0;
-  font: 400 43px Georgia, serif;
+  font:
+    400 43px Georgia,
+    serif;
   letter-spacing: -1px;
 }
 
@@ -88,7 +90,9 @@
 .admin-editor h2,
 .admin-placeholder h2 {
   margin: 0 0 12px;
-  font: 400 29px Georgia, serif;
+  font:
+    400 29px Georgia,
+    serif;
 }
 
 .admin-field {
@@ -146,4 +150,14 @@
   .admin-header h1 {
     font-size: 34px;
   }
+}
+.admin-topic-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.admin-topic-actions button {
+  padding: 8px 16px;
+  font-size: 14px;
 }

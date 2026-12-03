@@ -39,11 +39,7 @@ export default function RegisterPage() {
 
       navigate("/", { replace: true });
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Registration failed.",
-      );
+      setError(cause instanceof Error ? cause.message : "Registration failed.");
     } finally {
       setLoading(false);
     }
@@ -113,9 +109,7 @@ export default function RegisterPage() {
               onChange={(event) => setPassword(event.target.value)}
             />
 
-            <p className="auth-help">
-              Use at least 12 characters.
-            </p>
+            <p className="auth-help">Use at least 12 characters.</p>
 
             {error && (
               <p className="auth-error" role="alert">

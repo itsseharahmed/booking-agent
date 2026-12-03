@@ -33,9 +33,7 @@ export default function LoginPage() {
       await login(email.trim(), password);
       navigate(from, { replace: true });
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Login failed.",
-      );
+      setError(cause instanceof Error ? cause.message : "Login failed.");
     } finally {
       setLoading(false);
     }
@@ -93,9 +91,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <p className="auth-footer">
-          Your appointments, all in one place.
-        </p>
+        <p className="auth-footer">Your appointments, all in one place.</p>
       </div>
     </main>
   );

@@ -26,19 +26,13 @@ function tokenExpiry(token: string): number | null {
       atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")),
     ) as { exp?: unknown };
 
-    return typeof payload.exp === "number"
-      ? payload.exp * 1000
-      : null;
+    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
   } catch {
     return null;
   }
 }
 
-export function AdminAuthProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
 
   const logout = useCallback(() => setToken(null), []);
@@ -120,9 +114,7 @@ export function AdminAuthProvider({
   );
 
   return (
-    <AdminAuthContext.Provider
-      value={{ token, login, logout, adminFetch }}
-    >
+    <AdminAuthContext.Provider value={{ token, login, logout, adminFetch }}>
       {children}
     </AdminAuthContext.Provider>
   );
@@ -132,9 +124,7 @@ export function useAdminAuth() {
   const context = useContext(AdminAuthContext);
 
   if (!context) {
-    throw new Error(
-      "useAdminAuth must be used within AdminAuthProvider",
-    );
+    throw new Error("useAdminAuth must be used within AdminAuthProvider");
   }
 
   return context;

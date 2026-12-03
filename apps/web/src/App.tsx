@@ -1,9 +1,4 @@
-import {
-  BrowserRouter,
-  Navigate,
-  Route,
-  Routes,
-} from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AuthProvider } from "./auth/AuthContext";
 import ProtectedRoute from "./auth/ProtectedRoute";
@@ -16,8 +11,12 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import { AdminAuthProvider } from "./auth/AdminAuthContext";
 import AdminProtectedRoute from "./auth/AdminProtectedRoute";
+import AdminLayout from "./components/AdminLayout";
 import AdminLoginPage from "./pages/AdminLoginPage";
+import AdminClinicsPage from "./pages/AdminClinicsPage";
 import AdminKnowledgePage from "./pages/AdminKnowledgePage";
+import AdminPracticePage from "./pages/AdminPracticePage";
+import AdminServicesPage from "./pages/AdminServicesPage";
 
 export default function App() {
   return (
@@ -31,10 +30,19 @@ export default function App() {
             <Route path="/admin/login" element={<AdminLoginPage />} />
 
             <Route element={<AdminProtectedRoute />}>
-              <Route
-                path="/admin/knowledge"
-                element={<AdminKnowledgePage />}
-              />
+              <Route element={<AdminLayout />}>
+                <Route
+                  path="/admin"
+                  element={<Navigate to="/admin/practice" replace />}
+                />
+                <Route path="/admin/practice" element={<AdminPracticePage />} />
+                <Route path="/admin/locations" element={<AdminClinicsPage />} />
+                <Route path="/admin/services" element={<AdminServicesPage />} />
+                <Route
+                  path="/admin/knowledge"
+                  element={<AdminKnowledgePage />}
+                />
+              </Route>
             </Route>
 
             <Route element={<ProtectedRoute />}>

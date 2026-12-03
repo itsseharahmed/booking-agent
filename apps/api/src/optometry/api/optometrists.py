@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from optometry.auth.admin_dependencies import get_current_admin
 from optometry.cache.admin_invalidation import invalidate_admin_availability
-from optometry.cache.redis_client import create_redis_client
+from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.optometrist import Optometrist
 from optometry.db.models.optometrist_clinic import OptometristClinic
@@ -32,7 +32,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 router = APIRouter(prefix="/optometrists", tags=["Optometrists"])
 
 # provides redis for administrative cache invalidation
-RedisClient = Annotated[Redis, Depends(create_redis_client)]
+RedisClient = Annotated[Redis, Depends(get_shared_redis_client)]
 
 
 @router.post(

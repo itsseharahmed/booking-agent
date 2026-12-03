@@ -35,10 +35,7 @@ describe("Patient registration", () => {
         });
       }
 
-      if (
-        input.startsWith("/appointments") ||
-        input.startsWith("/clinics")
-      ) {
+      if (input.startsWith("/appointments") || input.startsWith("/clinics")) {
         return Promise.resolve({
           ok: true,
           status: 200,
@@ -68,9 +65,7 @@ describe("Patient registration", () => {
       target: { value: "securepassword123" },
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Create account" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
     await waitFor(() => {
       expect(

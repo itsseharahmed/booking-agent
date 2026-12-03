@@ -15,7 +15,7 @@ from optometry.cache.availability_cache import (
     get_cached_availability,
     get_scope_version,
 )
-from optometry.cache.redis_client import create_redis_client
+from optometry.cache.redis_client import get_shared_redis_client
 from optometry.core.appointments import APPOINTMENT_DURATION_MINUTES
 from optometry.db.session import get_db
 from optometry.schemas.availability import (
@@ -30,7 +30,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 # provides the redis client for availability requests
 def get_redis_client() -> Redis:
-    return create_redis_client()
+    return get_shared_redis_client()
 
 
 RedisClient = Annotated[Redis, Depends(get_redis_client)]

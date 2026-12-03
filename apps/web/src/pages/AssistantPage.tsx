@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import "../App.css";
 import { useAuth } from "../auth/AuthContext";
@@ -78,10 +77,7 @@ async function apiRequest<T>(
   return (await response.json()) as T;
 }
 
-function formatDetail(
-  key: string,
-  value: string | number,
-): string {
+function formatDetail(key: string, value: string | number): string {
   if (key === "start_at" || key === "end_at") {
     const date = new Date(String(value));
 
@@ -156,9 +152,7 @@ function App() {
         "/agent/chat",
         {
           message: userMessage,
-          ...(conversationId
-            ? { conversation_id: conversationId }
-            : {}),
+          ...(conversationId ? { conversation_id: conversationId } : {}),
         },
       );
 
@@ -171,11 +165,7 @@ function App() {
 
       setProposal(data.proposal);
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Chat request failed",
-      );
+      setError(cause instanceof Error ? cause.message : "Chat request failed");
     } finally {
       setBusy(false);
     }
@@ -232,11 +222,7 @@ function App() {
 
       setApproved(true);
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Approval failed",
-      );
+      setError(cause instanceof Error ? cause.message : "Approval failed");
     } finally {
       setBusy(false);
     }
@@ -310,15 +296,13 @@ function App() {
   return (
     <main className="booking-app">
       <header className="assistant-page-heading">
-        <span className="site-eyebrow">
-          APPOINTMENT ASSISTANT
-        </span>
+        <span className="site-eyebrow">APPOINTMENT ASSISTANT</span>
 
         <h1>Let's find the right appointment.</h1>
 
         <p>
-          Tell us what you need. We'll guide you through scheduling
-          and confirmation.
+          Tell us what you need. We'll guide you through scheduling and
+          confirmation.
         </p>
       </header>
 
@@ -331,15 +315,13 @@ function App() {
         >
           {messages.length === 0 && (
             <div className="assistant-welcome">
-              <span className="site-eyebrow">
-                LET'S GET STARTED
-              </span>
+              <span className="site-eyebrow">LET'S GET STARTED</span>
 
               <h2>How can I help with your eye care?</h2>
 
               <p>
-                Ask me to find an available appointment,
-                explore clinics, or help with an existing booking.
+                Ask me to find an available appointment, explore clinics, or
+                help with an existing booking.
               </p>
 
               <p className="assistant-example">
@@ -349,11 +331,7 @@ function App() {
           )}
 
           {messages.map((item, index) => (
-            <ChatMessage
-              key={index}
-              role={item.role}
-              content={item.content}
-            />
+            <ChatMessage key={index} role={item.role} content={item.content} />
           ))}
 
           {busy && (
@@ -369,9 +347,7 @@ function App() {
           className="assistant-composer"
           onSubmit={(event) => void sendMessage(event)}
         >
-          <label htmlFor="chat-message">
-            Your message
-          </label>
+          <label htmlFor="chat-message">Your message</label>
 
           <textarea
             id="chat-message"
@@ -392,12 +368,7 @@ function App() {
 
             <button
               type="submit"
-              disabled={
-                busy ||
-                !token ||
-                !message.trim() ||
-                Boolean(prepared)
-              }
+              disabled={busy || !token || !message.trim() || Boolean(prepared)}
             >
               {busy ? "Working..." : "Send message"}
             </button>
@@ -442,9 +413,7 @@ function App() {
 
       {prepared && (
         <section className="assistant-action-panel">
-          <span className="site-eyebrow">
-            CONFIRMATION REQUIRED
-          </span>
+          <span className="site-eyebrow">CONFIRMATION REQUIRED</span>
 
           <h2>
             {prepared.action === "book"
@@ -460,26 +429,23 @@ function App() {
           </p>
 
           <dl className="confirmation-details">
-            {Object.entries(prepared.details).map(
-              ([key, value]) => (
-                <div key={key}>
-                  <dt>{key.replaceAll("_", " ")}</dt>
-                  <dd>{formatDetail(key, value)}</dd>
-                </div>
-              ),
-            )}
+            {Object.entries(prepared.details).map(([key, value]) => (
+              <div key={key}>
+                <dt>{key.replaceAll("_", " ")}</dt>
+                <dd>{formatDetail(key, value)}</dd>
+              </div>
+            ))}
           </dl>
 
           {prepared.action === "book" && (
             <p className="hint">
-              Review the appointment date, provider,
-              service, and price before approving.
+              Review the appointment date, provider, service, and price before
+              approving.
             </p>
           )}
 
           <p className="hint">
-            Confirmation expires after{" "}
-            {prepared.expires_in_seconds} seconds.
+            Confirmation expires after {prepared.expires_in_seconds} seconds.
           </p>
 
           {!approved ? (

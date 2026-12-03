@@ -69,6 +69,7 @@ describe("Patient dashboard", () => {
         phone: null,
         timezone: "America/Toronto",
         is_active: true,
+        appointment_price: "120.00",
       },
     ]);
 
@@ -78,9 +79,7 @@ describe("Patient dashboard", () => {
       </MemoryRouter>,
     );
 
-    expect(
-      await screen.findByText("Appointment #42"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Appointment #42")).toBeInTheDocument();
 
     expect(screen.getByText("Test Clinic")).toBeInTheDocument();
     expect(screen.getByText("1 upcoming")).toBeInTheDocument();

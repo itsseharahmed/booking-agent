@@ -28,6 +28,7 @@ def normalize_service_name(value: str) -> str:
 # handles the AppointmentServiceCreate workflow.
 class AppointmentServiceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
+    summary: str | None = Field(default=None, max_length=200)
     description: str | None = None
 
     @field_validator("name", mode="before")
@@ -44,6 +45,7 @@ class AppointmentServiceUpdate(BaseModel):
         min_length=1,
         max_length=150,
     )
+    summary: str | None = Field(default=None, max_length=200)
     description: str | None = None
     is_active: bool | None = None
 
@@ -59,7 +61,9 @@ class AppointmentServiceUpdate(BaseModel):
     # handles the reject invalid nulls workflow.
     def reject_invalid_nulls(self) -> Self:
         for field_name in self.model_fields_set:
-            if field_name != "description" and getattr(self, field_name) is None:
+            if field_name not in {"summary", "description"} and (
+                getattr(self, field_name) is None
+            ):
                 raise ValueError(f"{field_name} cannot be null")
 
         return self
@@ -71,6 +75,7 @@ class AppointmentServiceRead(BaseModel):
 
     id: int
     name: str
+    summary: str | None
     description: str | None
     is_active: bool
     created_at: datetime

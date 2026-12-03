@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -103,17 +102,13 @@ export default function AppointmentsPage() {
   const upcoming = appointments
     .filter(isUpcoming)
     .sort(
-      (a, b) =>
-        new Date(a.start_at).getTime() -
-        new Date(b.start_at).getTime(),
+      (a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime(),
     );
 
   const history = appointments
     .filter((appointment) => !isUpcoming(appointment))
     .sort(
-      (a, b) =>
-        new Date(b.start_at).getTime() -
-        new Date(a.start_at).getTime(),
+      (a, b) => new Date(b.start_at).getTime() - new Date(a.start_at).getTime(),
     );
 
   const visible = tab === "upcoming" ? upcoming : history;
@@ -282,8 +277,8 @@ export default function AppointmentsPage() {
         <span className="site-eyebrow">YOUR VISITS</span>
         <h1>My appointments</h1>
         <p>
-          Review your visits, check booking details, and manage
-          upcoming appointments.
+          Review your visits, check booking details, and manage upcoming
+          appointments.
         </p>
       </div>
 
@@ -354,10 +349,7 @@ export default function AppointmentsPage() {
                 const service = getService(appointment.service_id);
 
                 return (
-                  <article
-                    key={appointment.id}
-                    className="appointment-item"
-                  >
+                  <article key={appointment.id} className="appointment-item">
                     <div className="appointment-item-header">
                       <span className="site-eyebrow">
                         APPOINTMENT #{appointment.id}
@@ -390,8 +382,7 @@ export default function AppointmentsPage() {
                       <div>
                         <dt>Clinic</dt>
                         <dd>
-                          {clinic?.name ??
-                            `Clinic #${appointment.clinic_id}`}
+                          {clinic?.name ?? `Clinic #${appointment.clinic_id}`}
                         </dd>
                       </div>
 
@@ -402,9 +393,7 @@ export default function AppointmentsPage() {
 
                       <div>
                         <dt>Appointment price</dt>
-                        <dd>
-                          {formatPrice(appointment.appointment_price)}
-                        </dd>
+                        <dd>{formatPrice(appointment.appointment_price)}</dd>
                       </div>
                     </dl>
 
@@ -414,9 +403,7 @@ export default function AppointmentsPage() {
                           type="button"
                           className="appointment-cancel-button"
                           disabled={busy || pending !== null}
-                          onClick={() =>
-                            void prepareCancellation(appointment)
-                          }
+                          onClick={() => void prepareCancellation(appointment)}
                         >
                           Cancel appointment
                         </button>
@@ -435,23 +422,15 @@ export default function AppointmentsPage() {
           className="appointment-confirmation"
           aria-label="Cancellation review"
         >
-          <span className="site-eyebrow">
-            CONFIRMATION REQUIRED
-          </span>
+          <span className="site-eyebrow">CONFIRMATION REQUIRED</span>
 
           <h2>Cancel this appointment?</h2>
 
-          <p>
-            Appointment #{pending.appointment.id}
-          </p>
+          <p>Appointment #{pending.appointment.id}</p>
 
-          <p>
-            {formatDate(pending.appointment.start_at)}
-          </p>
+          <p>{formatDate(pending.appointment.start_at)}</p>
 
-          <p>
-            This action requires your explicit approval.
-          </p>
+          <p>This action requires your explicit approval.</p>
 
           {!pending.approved ? (
             <button

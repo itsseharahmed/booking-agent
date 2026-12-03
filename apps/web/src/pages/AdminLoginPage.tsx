@@ -25,9 +25,7 @@ export default function AdminLoginPage() {
       await login(email.trim(), password);
       navigate("/admin/knowledge", { replace: true });
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to sign in.",
-      );
+      setError(cause instanceof Error ? cause.message : "Unable to sign in.");
     } finally {
       setLoading(false);
     }
@@ -70,7 +68,11 @@ export default function AdminLoginPage() {
               onChange={(event) => setPassword(event.target.value)}
             />
 
-            {error && <p className="auth-error" role="alert">{error}</p>}
+            {error && (
+              <p className="auth-error" role="alert">
+                {error}
+              </p>
+            )}
 
             <button type="submit" disabled={loading}>
               {loading ? "Signing in..." : "Sign in"}

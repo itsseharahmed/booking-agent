@@ -48,5 +48,5 @@ def test_registry_includes_clinic_knowledge() -> None:
 
     tools = get_read_only_tools()
 
-    assert len(tools) == 8
+    assert len(tools) == 9
     assert "get_clinic_knowledge" in {registered_tool.name for registered_tool in tools}

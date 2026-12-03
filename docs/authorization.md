@@ -73,7 +73,14 @@ returning every patient's appointments to a front-desk login.
   belong to different roles.
 - Clinic staff reading patient appointments needs an access audit log to
   meet PHIPA expectations. There is no audit logging today.
-
+- The practice knowledge endpoints currently accept any authenticated
+  administrator. When roles land they become practice-owner only; this is
+  one dependency change on that router, not a restructuring.
+- Removing a practice knowledge topic in the admin page takes effect
+  immediately with no confirmation step. Add one before anyone other than
+  the developer uses that page: deleting a topic silently changes what the
+  assistant tells every patient.
+  
 ## Suggested order
 
 1. Roles, link table, `require_clinic_access`, enforcement on clinic

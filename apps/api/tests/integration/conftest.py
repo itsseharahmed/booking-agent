@@ -109,11 +109,13 @@ def admin_auth_headers(
 # provides an isolated redis client for integration tests
 @pytest.fixture
 def test_redis() -> Generator[Redis, None, None]:
+    # generous timeouts: this is test setup, not a latency assertion, and
+    # a published Docker port can stall for a second under load
     client = Redis.from_url(
         get_test_redis_url(),
         decode_responses=True,
-        socket_connect_timeout=1,
-        socket_timeout=1,
+        socket_connect_timeout=5,
+        socket_timeout=5,
     )
 
     if client.connection_pool.connection_kwargs.get("db") != 1:

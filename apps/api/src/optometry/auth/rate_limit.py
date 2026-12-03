@@ -14,7 +14,7 @@ from optometry.cache.rate_limit import (
     RateLimitUnavailableError,
     consume_rate_limit,
 )
-from optometry.cache.redis_client import create_redis_client
+from optometry.cache.redis_client import get_shared_redis_client
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ UNKNOWN_CLIENT = "unknown"
 
 # provides redis for authentication rate limiting
 def get_auth_redis() -> Redis:
-    return create_redis_client()
+    return get_shared_redis_client()
 
 
 AuthRedis = Annotated[Redis, Depends(get_auth_redis)]

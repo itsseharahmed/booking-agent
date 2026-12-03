@@ -1,18 +1,6 @@
-
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import {
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AppointmentsPage from "./AppointmentsPage";
 import { patientApi } from "../api/patient";
@@ -48,9 +36,7 @@ const appointment = {
 beforeEach(() => {
   vi.clearAllMocks();
 
-  vi.mocked(patientApi.appointments).mockResolvedValue([
-    appointment,
-  ]);
+  vi.mocked(patientApi.appointments).mockResolvedValue([appointment]);
   vi.mocked(patientApi.clinics).mockResolvedValue([]);
   vi.mocked(patientApi.services).mockResolvedValue([]);
 });
@@ -67,9 +53,7 @@ describe("AppointmentsPage", () => {
   it("shows upcoming appointments from the API", async () => {
     renderPage();
 
-    expect(
-      await screen.findByText("APPOINTMENT #42"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("APPOINTMENT #42")).toBeInTheDocument();
 
     expect(
       screen.getByRole("button", {

@@ -26,14 +26,26 @@ CONFIRMATION_MESSAGE = (
     "the approval and confirmation buttons in the booking interface."
 )
 
+# Only an asserted completion counts. Describing the cancellation policy
+# is not a claim that anything was cancelled, so this requires either the
+# patient's own appointment as the subject or the assistant as the actor,
+# and never fires on a negated statement.
 SUCCESS_CLAIM_PATTERN = re.compile(
     r"\b(?:"
-    r"(?:appointment|booking|cancellation)\s+"
-    r"(?:has been |was |is )?"
-    r"(?:confirmed|booked|cancelled|canceled)"
-    r"|(?:successfully\s+)?(?:booked|cancelled|canceled)\s+"
-    r"(?:your|the)\s+appointment"
-    r")\b",
+    # "your appointment has been booked", "your booking is confirmed"
+    r"your\s+(?:appointment|booking|cancellation)\s+"
+    r"(?:has|have|is|was|will\s+be)\s+(?!not\b)"
+    r"(?:now\s+)?(?:been\s+)?"
+    r"(?:confirmed|booked|cancelled|canceled|scheduled|rescheduled)"
+    # "I've cancelled your appointment", "I booked the 10:40 slot"
+    r"|i\s*(?:'ve|\s+have|\s+had)?\s+"
+    r"(?:just\s+|now\s+|successfully\s+)*"
+    r"(?:booked|cancelled|canceled|confirmed|scheduled|rescheduled)\s+"
+    r"(?:your|the|this|that|it)\b"
+    # "successfully booked"
+    r"|successfully\s+"
+    r"(?:booked|cancelled|canceled|confirmed|scheduled|rescheduled)"
+    r")",
     re.IGNORECASE,
 )
 

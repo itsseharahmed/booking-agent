@@ -25,13 +25,9 @@ describe("ChatMessage", () => {
 
     const list = screen.getByRole("list");
 
-    expect(
-      within(list).getByText("9:00 AM"),
-    ).toBeInTheDocument();
+    expect(within(list).getByText("9:00 AM")).toBeInTheDocument();
 
-    expect(
-      within(list).getByText("10:20 AM"),
-    ).toBeInTheDocument();
+    expect(within(list).getByText("10:20 AM")).toBeInTheDocument();
   });
 
   it("supports appointment tables", () => {
@@ -39,9 +35,7 @@ describe("ChatMessage", () => {
       <ChatMessage
         role="assistant"
         content={
-          "| Date | Time |\n" +
-          "| --- | --- |\n" +
-          "| Nov 16 | 9:00 AM |"
+          "| Date | Time |\n" + "| --- | --- |\n" + "| Nov 16 | 9:00 AM |"
         }
       />,
     );
@@ -51,16 +45,9 @@ describe("ChatMessage", () => {
   });
 
   it("does not interpret patient input as Markdown", () => {
-    render(
-      <ChatMessage
-        role="patient"
-        content="**I need an eye exam**"
-      />,
-    );
+    render(<ChatMessage role="patient" content="**I need an eye exam**" />);
 
-    expect(
-      screen.getByText("**I need an eye exam**"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("**I need an eye exam**")).toBeInTheDocument();
   });
 
   it("does not render raw HTML from the model", () => {

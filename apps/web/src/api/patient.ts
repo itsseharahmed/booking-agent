@@ -27,16 +27,19 @@ export type Clinic = {
   phone: string | null;
   timezone: string;
   is_active: boolean;
+  appointment_price: string;
 };
 
 export type AppointmentService = {
   id: number;
   name: string;
+  summary: string | null;
   description: string | null;
 };
 
 export type ClinicKnowledge = {
   clinic_id: number;
+  hours_info: string | null;
   insurance_info: string | null;
   parking_info: string | null;
   accessibility_info: string | null;
@@ -79,14 +82,8 @@ export const patientApi = {
     getList<Clinic>(fetcher, "/clinics?active_only=true"),
 
   services: (fetcher: AuthenticatedFetch) =>
-    getList<AppointmentService>(
-      fetcher,
-      "/services?active_only=true",
-    ),
+    getList<AppointmentService>(fetcher, "/services?active_only=true"),
 
   clinicKnowledge: (fetcher: AuthenticatedFetch, clinicId: number) =>
-    getJson<ClinicKnowledge>(
-      fetcher,
-      `/clinics/${clinicId}/knowledge`,
-    ),
+    getJson<ClinicKnowledge>(fetcher, `/clinics/${clinicId}/knowledge`),
 };

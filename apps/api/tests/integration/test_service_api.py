@@ -6,9 +6,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from optometry.api.services import get_service_embedder
 from optometry.db.models.clinic import Clinic
 from optometry.db.session import get_db
 from optometry.main import app
+from tests.support import DeterministicEmbedder
 
 
 # creates the shared test fixture.
@@ -25,6 +27,7 @@ def client(
         yield test_session
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_service_embedder] = DeterministicEmbedder
 
     try:
         with TestClient(app, headers=admin_auth_headers) as test_client:

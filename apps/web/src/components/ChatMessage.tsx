@@ -6,10 +6,7 @@ type ChatMessageProps = {
   content: string;
 };
 
-export default function ChatMessage({
-  role,
-  content,
-}: ChatMessageProps) {
+export default function ChatMessage({ role, content }: ChatMessageProps) {
   const isAssistant = role === "assistant";
 
   return (

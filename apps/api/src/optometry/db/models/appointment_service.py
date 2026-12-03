@@ -23,6 +23,12 @@ class AppointmentService(Base):
         unique=True,
     )
 
+    # one line, used when listing every service at once
+    summary: Mapped[str | None] = mapped_column(
+        String(200),
+        nullable=True,
+    )
+
     description: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,

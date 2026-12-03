@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from optometry.db.models.appointment_service import AppointmentService
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.db.models.clinic_knowledge_chunk import ClinicKnowledgeChunk
@@ -424,3 +425,98 @@ def test_blank_practice_topic_is_skipped(
     test_session.flush()
 
     assert reindex_practice_knowledge(test_session, embedder=embedder) == 0
+
+
+@pytest.fixture
+def catalogue(test_session: Session) -> list[AppointmentService]:
+    services = [
+        AppointmentService(
+            name="Diabetic Eye Exam",
+            summary="Screening for patients with diabetes.",
+            description="A diabetic eye exam looks for retinal changes.",
+            is_active=True,
+        ),
+        AppointmentService(
+            name="Retired Test Service",
+            summary="Left over from testing.",
+            description="Should never be retrievable.",
+            is_active=False,
+        ),
+    ]
+
+    test_session.add_all(services)
+    test_session.flush()
+    return services
+
+
+# checks active services are indexed and inactive ones are not
+def test_service_fragments_follow_the_catalogue(
+    test_session: Session,
+    catalogue: list[AppointmentService],
+    embedder: DeterministicEmbedder,
+) -> None:
+    stored = reindex_practice_knowledge(test_session, embedder=embedder)
+
+    sources = set(
+        test_session.execute(
+            select(ClinicKnowledgeChunk.source_field).where(
+                ClinicKnowledgeChunk.clinic_id.is_(None)
+            )
+        ).scalars()
+    )
+
+    assert stored == 1
+    assert sources == {f"service:{catalogue[0].id}"}
+
+
+# checks deactivating a service removes it from the assistant's reach
+def test_deactivated_service_is_unindexed(
+    test_session: Session,
+    catalogue: list[AppointmentService],
+    embedder: DeterministicEmbedder,
+) -> None:
+    reindex_practice_knowledge(test_session, embedder=embedder)
+
+    catalogue[0].is_active = False
+    test_session.flush()
+
+    reindex_practice_knowledge(test_session, embedder=embedder)
+
+    remaining = test_session.execute(
+        select(ClinicKnowledgeChunk).where(ClinicKnowledgeChunk.clinic_id.is_(None))
+    ).scalars()
+
+    assert list(remaining) == []
+
+
+# checks services and practice topics are indexed side by side
+def test_services_and_topics_are_indexed_together(
+    test_session: Session,
+    catalogue: list[AppointmentService],
+    practice_knowledge: list[PracticeKnowledge],
+    embedder: DeterministicEmbedder,
+) -> None:
+    stored = reindex_practice_knowledge(test_session, embedder=embedder)
+
+    assert stored == 3
+
+
+# checks a service question retrieves the service, not the policy text
+def test_service_question_retrieves_the_service(
+    test_session: Session,
+    catalogue: list[AppointmentService],
+    practice_knowledge: list[PracticeKnowledge],
+    embedder: DeterministicEmbedder,
+) -> None:
+    reindex_practice_knowledge(test_session, embedder=embedder)
+
+    query = embedder.embed_query("diabetic eye exam retinal changes")
+
+    best = test_session.execute(
+        select(ClinicKnowledgeChunk.source_field)
+        .where(ClinicKnowledgeChunk.clinic_id.is_(None))
+        .order_by(ClinicKnowledgeChunk.embedding.cosine_distance(query))
+        .limit(1)
+    ).scalar_one()
+
+    assert best == f"service:{catalogue[0].id}"

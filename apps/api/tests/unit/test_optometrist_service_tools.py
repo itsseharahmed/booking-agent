@@ -10,6 +10,7 @@ from optometry.agent.tools.optometrists import (
     list_active_optometrists,
 )
 from optometry.agent.tools.services import (
+    describe_service,
     fetch_active_services,
     list_active_services,
 )
@@ -80,7 +81,14 @@ def test_list_active_optometrists() -> None:
 # checks active service filtering
 def test_fetch_active_services() -> None:
     db = MagicMock()
-    services = [SimpleNamespace(id=3, name="Comprehensive Eye Exam")]
+    services = [
+        SimpleNamespace(
+            id=3,
+            name="Comprehensive Eye Exam",
+            summary="A full assessment of your vision.",
+            description="A much longer description that is not listed here.",
+        )
+    ]
 
     with patch(
         "optometry.agent.tools.services.fetch_services",
@@ -90,10 +98,12 @@ def test_fetch_active_services() -> None:
 
     mock_fetch.assert_called_once_with(db=db, active_only=True)
 
+    # the listing carries the one-line summary, never the full description
     assert result == [
         {
             "id": 3,
             "name": "Comprehensive Eye Exam",
+            "summary": "A full assessment of your vision.",
         }
     ]
 
@@ -130,3 +140,82 @@ def test_fetch_active_optometrists_no_results() -> None:
     result = fetch_active_optometrists(db, clinic_id=3)
 
     assert result == []
+
+
+# checks a named service returns its full description, cleanly
+def test_describe_service_returns_the_description() -> None:
+    service = SimpleNamespace(
+        id=5,
+        name="Diabetic Eye Exam",
+        summary="Eye screening for patients living with diabetes.",
+        description="A diabetic eye exam looks for retinal changes.",
+        is_active=True,
+    )
+
+    with (
+        patch("optometry.agent.tools.services.SessionLocal") as mock_session,
+        patch(
+            "optometry.agent.tools.services.find_active_service",
+            return_value=service,
+        ),
+    ):
+        result = describe_service.invoke({"name": "diabetic eye exam"})
+
+    assert result["found"] is True
+    assert result["complete"] is True
+    assert result["service_name"] == "Diabetic Eye Exam"
+
+    # the stored description only: no name prefix, no quotation marks
+    assert result["patient_message"] == (
+        "A diabetic eye exam looks for retinal changes."
+    )
+    assert '"' not in result["patient_message"]
+
+    # the model is told there is nothing further to offer
+    assert "everything on file" in result["instruction"]
+
+    mock_session.assert_called_once_with()
+
+
+# checks a service with only a summary still describes cleanly
+def test_describe_service_falls_back_to_summary() -> None:
+    service = SimpleNamespace(
+        id=9,
+        name="Contact Lens Fitting",
+        summary="A fitting appointment for contact lenses.",
+        description=None,
+        is_active=True,
+    )
+
+    with (
+        patch("optometry.agent.tools.services.SessionLocal"),
+        patch(
+            "optometry.agent.tools.services.find_active_service",
+            return_value=service,
+        ),
+    ):
+        result = describe_service.invoke({"name": "contact lenses"})
+
+    assert result["patient_message"] == ("A fitting appointment for contact lenses.")
+
+
+# checks an unrecognised service offers the list instead of guessing
+def test_describe_service_unknown_offers_the_list() -> None:
+    services = [{"id": 1, "name": "Comprehensive Eye Exam", "summary": "A full exam."}]
+
+    with (
+        patch("optometry.agent.tools.services.SessionLocal"),
+        patch(
+            "optometry.agent.tools.services.find_active_service",
+            return_value=None,
+        ),
+        patch(
+            "optometry.agent.tools.services.fetch_active_services",
+            return_value=services,
+        ),
+    ):
+        result = describe_service.invoke({"name": "laser surgery itself"})
+
+    assert result["found"] is False
+    assert result["patient_message"] == "- Comprehensive Eye Exam — A full exam."
+    assert "which one they meant" in result["instruction"]

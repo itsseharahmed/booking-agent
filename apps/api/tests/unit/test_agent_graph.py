@@ -33,7 +33,7 @@ def test_graph_direct_response() -> None:
 
     registered_tools = model.bind_tools.call_args.args[0]
 
-    assert len(registered_tools) == 8
+    assert len(registered_tools) == 9
     assert "book_appointment" not in {tool.name for tool in registered_tools}
     assert "cancel_appointment" not in {tool.name for tool in registered_tools}
 

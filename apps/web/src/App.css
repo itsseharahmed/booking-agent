@@ -138,7 +138,9 @@
 
 .assistant-page-heading h1 {
   margin: 14px 0 12px;
-  font: 400 clamp(30px, 4vw, 43px) Georgia, serif;
+  font:
+    400 clamp(30px, 4vw, 43px) Georgia,
+    serif;
   letter-spacing: -1.2px;
   line-height: 1.2;
 }
@@ -179,7 +181,9 @@
 
 .assistant-welcome h2 {
   margin: 15px 0 10px;
-  font: 400 28px Georgia, serif;
+  font:
+    400 28px Georgia,
+    serif;
   letter-spacing: -0.7px;
 }
 
@@ -217,7 +221,9 @@
   border-radius: 10px;
   background: #e7ebe4;
   color: #365449;
-  font: 20px Georgia, serif;
+  font:
+    20px Georgia,
+    serif;
 }
 
 .assistant-message-body {
@@ -387,7 +393,9 @@
 
 .assistant-action-panel h2 {
   margin: 12px 0;
-  font: 400 26px Georgia, serif;
+  font:
+    400 26px Georgia,
+    serif;
   letter-spacing: -0.5px;
 }
 

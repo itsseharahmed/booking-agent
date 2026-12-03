@@ -5,6 +5,7 @@ import logging
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from optometry.db.models.appointment_service import AppointmentService
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.db.models.clinic_knowledge_chunk import ClinicKnowledgeChunk
@@ -31,6 +32,11 @@ INDEXED_FIELDS = tuple(field for field, _ in FIELD_LABELS)
 # fragments are stored with their label, so a retrieved fragment is
 # self-describing to the model that reads it
 LOCATION_FIELD = "location"
+
+
+# derived service fragments use a colon, which the admin topic slug
+# pattern forbids, so they can never collide with a practice topic
+SERVICE_FIELD_PREFIX = "service:"
 
 # fragments shorter than this carry no retrievable meaning
 MINIMUM_CHUNK_LENGTH = 3
@@ -137,6 +143,25 @@ def reindex_clinic_knowledge(
     return len(chunks)
 
 
+def build_service_chunks(
+    services: list[AppointmentService],
+) -> list[tuple[str, str]]:
+    """Describe each bookable service, from the service catalogue.
+
+    Derived rather than stored, so the assistant can never describe a
+    service that is not in the catalogue, or miss one that is.
+    """
+    chunks: list[tuple[str, str]] = []
+
+    for service in services:
+        detail = service.description or service.summary or ""
+        content = " ".join(f"{service.name}. {detail}".split())
+
+        chunks.append((f"{SERVICE_FIELD_PREFIX}{service.id}", content))
+
+    return chunks
+
+
 def reindex_practice_knowledge(
     db: Session,
     *,
@@ -159,6 +184,17 @@ def reindex_practice_knowledge(
     )
 
     entries: list[tuple[str, str]] = []
+
+    # the bookable catalogue is the only place services are defined
+    services = list(
+        db.execute(
+            select(AppointmentService)
+            .where(AppointmentService.is_active.is_(True))
+            .order_by(AppointmentService.id)
+        ).scalars()
+    )
+
+    entries.extend(build_service_chunks(services))
 
     for record in topics:
         content = " ".join(record.content.split())

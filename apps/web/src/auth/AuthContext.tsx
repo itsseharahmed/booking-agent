@@ -19,10 +19,7 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   register: (details: RegistrationDetails) => Promise<void>;
   logout: () => void;
-  authenticatedFetch: (
-    input: string,
-    init?: RequestInit,
-  ) => Promise<Response>;
+  authenticatedFetch: (input: string, init?: RequestInit) => Promise<Response>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -37,9 +34,7 @@ function getTokenExpiry(token: string): number | null {
       atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")),
     ) as { exp?: unknown };
 
-    return typeof decoded.exp === "number"
-      ? decoded.exp * 1000
-      : null;
+    return typeof decoded.exp === "number" ? decoded.exp * 1000 : null;
   } catch {
     return null;
   }
@@ -125,29 +120,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await login(details.email, details.password);
   }
 
-  const authenticatedFetch = useCallback(async (
-    input: string,
-    init: RequestInit = {},
-): Promise<Response> => {
-    if (!token) {
-      throw new Error("Your session has expired. Please sign in.");
-    }
+  const authenticatedFetch = useCallback(
+    async (input: string, init: RequestInit = {}): Promise<Response> => {
+      if (!token) {
+        throw new Error("Your session has expired. Please sign in.");
+      }
 
-    const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${token}`);
+      const headers = new Headers(init.headers);
+      headers.set("Authorization", `Bearer ${token}`);
 
-    const response = await fetch(input, {
-      ...init,
-      headers,
-    });
+      const response = await fetch(input, {
+        ...init,
+        headers,
+      });
 
-    if (response.status === 401) {
-      logout();
-      throw new Error("Your session has expired. Please sign in again.");
-    }
+      if (response.status === 401) {
+        logout();
+        throw new Error("Your session has expired. Please sign in again.");
+      }
 
-    return response;
-  }, [token, logout]);
+      return response;
+    },
+    [token, logout],
+  );
 
   return (
     <AuthContext.Provider

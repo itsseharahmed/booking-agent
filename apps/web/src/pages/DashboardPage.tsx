@@ -2,11 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthContext";
-import {
-  patientApi,
-  type Appointment,
-  type Clinic,
-} from "../api/patient";
+import { patientApi, type Appointment, type Clinic } from "../api/patient";
 
 function formatDate(date: string): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -68,8 +64,7 @@ export default function DashboardPage() {
         )
         .sort(
           (a, b) =>
-            new Date(a.start_at).getTime() -
-            new Date(b.start_at).getTime(),
+            new Date(a.start_at).getTime() - new Date(b.start_at).getTime(),
         ),
     [appointments],
   );
@@ -85,14 +80,16 @@ export default function DashboardPage() {
       <div className="site-page-heading">
         <span className="site-eyebrow">YOUR CARE</span>
         <h1>Your eye care, all in one place.</h1>
-        <p>
-          Manage upcoming visits, find clinics, and book appointments.
-        </p>
+        <p>Manage upcoming visits, find clinics, and book appointments.</p>
       </div>
 
       {loading && <p role="status">Loading your dashboard...</p>}
 
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
 
       {!loading && !error && (
         <>
@@ -113,9 +110,7 @@ export default function DashboardPage() {
               ) : (
                 <>
                   <h2>No upcoming appointments.</h2>
-                  <p>
-                    When you're ready, we'll help you find your next visit.
-                  </p>
+                  <p>When you're ready, we'll help you find your next visit.</p>
 
                   <Link className="site-primary-link" to="/assistant">
                     Book an appointment <span aria-hidden="true">→</span>
@@ -139,14 +134,18 @@ export default function DashboardPage() {
               <span className="site-quick-number">APPOINTMENTS</span>
               <h3>{upcoming.length} upcoming</h3>
               <p>Review your booked visits and appointment history.</p>
-              <span className="site-quick-arrow" aria-hidden="true">↗</span>
+              <span className="site-quick-arrow" aria-hidden="true">
+                ↗
+              </span>
             </Link>
 
             <Link to="/clinics" className="site-quick-link">
               <span className="site-quick-number">LOCATIONS</span>
               <h3>{clinics.length} clinics</h3>
               <p>Explore available locations and clinic information.</p>
-              <span className="site-quick-arrow" aria-hidden="true">↗</span>
+              <span className="site-quick-arrow" aria-hidden="true">
+                ↗
+              </span>
             </Link>
           </div>
         </>

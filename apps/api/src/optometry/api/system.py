@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from optometry.cache.redis_client import create_redis_client, redis_is_available
+from optometry.cache.redis_client import get_shared_redis_client, redis_is_available
 from optometry.db.session import get_db
 
 router = APIRouter(tags=["system"])
@@ -17,7 +17,7 @@ router = APIRouter(tags=["system"])
 
 # provides redis for the readiness probe
 def get_readiness_redis() -> Redis:
-    return create_redis_client()
+    return get_shared_redis_client()
 
 
 DbSession = Annotated[Session, Depends(get_db)]

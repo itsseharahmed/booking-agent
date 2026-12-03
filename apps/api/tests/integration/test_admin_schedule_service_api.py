@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from optometry.api.schedules import router as schedules_router
+from optometry.api.services import get_service_embedder
 from optometry.api.services import router as services_router
 from optometry.core.config import get_jwt_secret_key
 from optometry.core.security import create_admin_access_token, hash_password
@@ -19,6 +20,7 @@ from optometry.db.models.optometrist import Optometrist
 from optometry.db.models.optometrist_clinic import OptometristClinic
 from optometry.db.models.working_schedule import WorkingSchedule
 from optometry.db.session import get_db
+from tests.support import DeterministicEmbedder
 
 
 # creates the shared test fixture.
@@ -35,6 +37,7 @@ def client(test_session: Session) -> Iterator[TestClient]:
         yield test_session
 
     app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_service_embedder] = DeterministicEmbedder
     admin = Admin(
         email="schedule-service-admin@example.com",
         password_hash=hash_password("SecurePassword123!"),

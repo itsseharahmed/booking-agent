@@ -19,7 +19,7 @@ from optometry.cache.rate_limit import (
     RateLimitUnavailableError,
     consume_rate_limit,
 )
-from optometry.cache.redis_client import create_redis_client
+from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
 
@@ -37,7 +37,7 @@ CurrentPatient = Annotated[Patient, Depends(get_current_patient)]
 
 # provides redis for request rate limiting
 def get_chat_redis() -> Redis:
-    return create_redis_client()
+    return get_shared_redis_client()
 
 
 RedisClient = Annotated[Redis, Depends(get_chat_redis)]

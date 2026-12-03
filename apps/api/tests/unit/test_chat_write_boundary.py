@@ -1,9 +1,72 @@
 """Tests preventing false appointment confirmations."""
 
+import pytest
+
 from optometry.agent.conversations import (
     CONFIRMATION_MESSAGE,
     enforce_chat_write_boundary,
 )
+
+
+# checks a cancellation policy answer is not mistaken for a cancellation
+def test_chat_preserves_cancellation_policy_answer() -> None:
+    response = (
+        "There is no cancellation fee. If an appointment is cancelled with "
+        "less than 24 hours of notice it may be recorded as a missed "
+        "appointment, so at least 24 hours of notice is appreciated when "
+        "cancelling or rescheduling."
+    )
+
+    result = enforce_chat_write_boundary(
+        patient_message="what if I need to cancel",
+        assistant_response=response,
+    )
+
+    assert result == response
+
+
+# checks other policy phrasings survive the guard
+@pytest.mark.parametrize(
+    "response",
+    [
+        "The appointment is cancelled free of charge at any time.",
+        "You can cancel your appointment by calling the clinic.",
+        "Appointments may be cancelled or rescheduled without a fee.",
+        "Your appointment has not been cancelled.",
+        "Cancellation requires 24 hours of notice.",
+        "I can cancel the appointment for you once you approve it.",
+    ],
+)
+def test_chat_preserves_policy_and_offer_language(response: str) -> None:
+    result = enforce_chat_write_boundary(
+        patient_message="tell me about cancelling",
+        assistant_response=response,
+    )
+
+    assert result == response
+
+
+# checks asserted completions are still blocked
+@pytest.mark.parametrize(
+    "response",
+    [
+        "Your appointment has been booked.",
+        "Your appointment is now confirmed.",
+        "Your booking was cancelled.",
+        "Your appointment will be cancelled.",
+        "I've cancelled your appointment.",
+        "I have booked the 10:40 slot.",
+        "I just rescheduled it for Thursday.",
+        "Successfully cancelled the appointment.",
+    ],
+)
+def test_chat_blocks_asserted_completions(response: str) -> None:
+    result = enforce_chat_write_boundary(
+        patient_message="go ahead",
+        assistant_response=response,
+    )
+
+    assert result == CONFIRMATION_MESSAGE
 
 
 # checks typing confirm cannot finalize a booking

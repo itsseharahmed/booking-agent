@@ -590,7 +590,9 @@
 
 .appointment-item h2 {
   margin: 18px 0 23px;
-  font: 400 27px Georgia, serif;
+  font:
+    400 27px Georgia,
+    serif;
   letter-spacing: -0.5px;
 }
 
@@ -653,7 +655,9 @@
 
 .appointment-empty h2 {
   margin: 0 0 12px;
-  font: 400 26px Georgia, serif;
+  font:
+    400 26px Georgia,
+    serif;
 }
 
 .appointment-empty p {
@@ -673,7 +677,9 @@
 
 .appointment-confirmation h2 {
   margin: 16px 0;
-  font: 400 28px Georgia, serif;
+  font:
+    400 28px Georgia,
+    serif;
 }
 
 .appointment-confirmation p {

@@ -11,13 +11,13 @@ const navigation = [
 ];
 
 export default function AppLayout() {
-    const { logout } = useAuth();
-    const navigate = useNavigate();
+  const { logout } = useAuth();
+  const navigate = useNavigate();
 
-    function handleLogout() {
+  function handleLogout() {
     logout();
     navigate("/login", { replace: true });
-    }
+  }
   return (
     <div className="site-shell">
       <aside className="site-sidebar">
@@ -57,9 +57,9 @@ export default function AppLayout() {
       <div className="site-workspace">
         <header className="site-topbar">
           <span className="site-topbar-label">PATIENT EXPERIENCE</span>
-            <button type="button" className="site-logout" onClick={handleLogout}>
-                Sign out
-            </button>
+          <button type="button" className="site-logout" onClick={handleLogout}>
+            Sign out
+          </button>
         </header>
 
         <div className="site-content">

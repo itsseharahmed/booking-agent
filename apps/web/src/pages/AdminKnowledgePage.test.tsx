@@ -87,9 +87,7 @@ describe("Admin clinic knowledge", () => {
       json: async () => ({}),
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Save changes" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(

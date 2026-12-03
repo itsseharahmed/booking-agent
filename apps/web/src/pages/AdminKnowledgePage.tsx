@@ -1,12 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
 
 import { useAdminAuth } from "../auth/AdminAuthContext";
 import type { Clinic } from "../api/patient";
 import "./AdminKnowledgePage.css";
 
 type KnowledgeFields = {
-  hours_info: string,
+  hours_info: string;
   insurance_info: string;
   parking_info: string;
   accessibility_info: string;
@@ -24,7 +23,7 @@ const emptyFields: KnowledgeFields = {
 };
 
 const fields: { key: keyof KnowledgeFields; label: string }[] = [
-  { key: "hours_info", label: "Opening hours"},
+  { key: "hours_info", label: "Opening hours" },
   { key: "insurance_info", label: "Insurance information" },
   { key: "parking_info", label: "Parking" },
   { key: "accessibility_info", label: "Accessibility" },
@@ -33,11 +32,10 @@ const fields: { key: keyof KnowledgeFields; label: string }[] = [
 ];
 
 export default function AdminKnowledgePage() {
-  const { adminFetch, logout } = useAdminAuth();
-  const navigate = useNavigate();
+  const { adminFetch } = useAdminAuth();
 
   const [clinics, setClinics] = useState<Clinic[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
   const [values, setValues] = useState<KnowledgeFields>(emptyFields);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -49,9 +47,7 @@ export default function AdminKnowledgePage() {
 
     async function loadClinics() {
       try {
-        const response = await adminFetch(
-          "/clinics?active_only=false",
-        );
+        const response = await adminFetch("/clinics?active_only=false");
 
         if (!response.ok) {
           throw new Error("Unable to load clinics.");
@@ -62,9 +58,7 @@ export default function AdminKnowledgePage() {
         if (active) setClinics(data);
       } catch (cause) {
         if (active) {
-          setError(
-            cause instanceof Error ? cause.message : "Request failed.",
-          );
+          setError(cause instanceof Error ? cause.message : "Request failed.");
         }
       } finally {
         if (active) setLoading(false);
@@ -79,16 +73,14 @@ export default function AdminKnowledgePage() {
   }, [adminFetch]);
 
   async function chooseClinic(clinicId: number) {
-    setSelectedId(clinicId);
+    setSelected(clinicId);
     setValues({ ...emptyFields });
     setError("");
     setNotice("");
     setBusy(true);
 
     try {
-      const response = await adminFetch(
-        `/admin/clinics/${clinicId}/knowledge`,
-      );
+      const response = await adminFetch(`/admin/clinics/${clinicId}/knowledge`);
 
       if (response.status === 404) {
         //the clinic has no knowledge record yet
@@ -121,7 +113,7 @@ export default function AdminKnowledgePage() {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (selectedId === null || busy) return;
+    if (selected === null || busy) return;
 
     setBusy(true);
     setError("");
@@ -129,7 +121,7 @@ export default function AdminKnowledgePage() {
 
     try {
       const response = await adminFetch(
-        `/admin/clinics/${selectedId}/knowledge`,
+        `/admin/clinics/${selected}/knowledge`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -145,40 +137,44 @@ export default function AdminKnowledgePage() {
       );
 
       if (!response.ok) {
-        throw new Error(`Unable to save clinic information (${response.status}).`);
+        throw new Error(
+          `Unable to save clinic information (${response.status}).`,
+        );
       }
 
       setNotice("Clinic information saved successfully.");
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Unable to save.",
-      );
+      setError(cause instanceof Error ? cause.message : "Unable to save.");
     } finally {
       setBusy(false);
     }
   }
 
-  function signOut() {
-    logout();
-    navigate("/admin/login", { replace: true });
-  }
+  const selectedClinic = clinics.find((clinic) => clinic.id === selected);
 
   return (
     <main className="admin-page">
       <header className="admin-header">
         <div>
-          <span className="site-eyebrow">OPTOMETRY ADMINISTRATION</span>
+          <span className="site-eyebrow">PER CLINIC</span>
           <h1>Clinic information</h1>
-          <p>Keep patient-facing clinic information current.</p>
+          <p>
+            Details that differ by location. Practice-wide answers live under
+            Practice information.
+          </p>
         </div>
-
-        <button type="button" onClick={signOut}>
-          Sign out
-        </button>
       </header>
 
-      {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="success" role="status">{notice}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="success" role="status">
+          {notice}
+        </p>
+      )}
 
       {loading ? (
         <p role="status">Loading clinics...</p>
@@ -193,30 +189,30 @@ export default function AdminKnowledgePage() {
               <button
                 key={clinic.id}
                 type="button"
-                className={selectedId === clinic.id ? "selected" : ""}
+                className={selected === clinic.id ? "selected" : ""}
                 disabled={busy}
                 onClick={() => void chooseClinic(clinic.id)}
               >
                 <strong>{clinic.name}</strong>
-                <span>{clinic.city}, {clinic.province}</span>
+                <span>
+                  {clinic.city}, {clinic.province}
+                </span>
               </button>
             ))}
           </aside>
 
           <section className="admin-editor">
-            {selectedId === null ? (
+            {selected === null ? (
               <div className="admin-placeholder">
                 <h2>Select a clinic</h2>
-                <p>Choose a clinic to view and edit its information.</p>
+                <p>Choose a location to edit the details patients see.</p>
               </div>
             ) : (
               <>
-                <h2>
-                  {clinics.find((clinic) => clinic.id === selectedId)?.name}
-                </h2>
+                <h2>{selectedClinic?.name}</h2>
                 <p>
-                  These details may be shown to patients and used by the
-                  booking assistant.
+                  These details may be shown to patients and used by the booking
+                  assistant.
                 </p>
 
                 <form onSubmit={(event) => void save(event)}>
@@ -239,11 +235,7 @@ export default function AdminKnowledgePage() {
                     </div>
                   ))}
 
-                  <button
-                    className="admin-save"
-                    type="submit"
-                    disabled={busy}
-                  >
+                  <button className="admin-save" type="submit" disabled={busy}>
                     {busy ? "Working..." : "Save changes"}
                   </button>
                 </form>

@@ -11,7 +11,10 @@ from optometry.agent.tools.planning import (
     propose_booking,
     propose_cancellation,
 )
-from optometry.agent.tools.services import list_active_services
+from optometry.agent.tools.services import (
+    describe_service,
+    list_active_services,
+)
 
 
 # registers read-only tools available to the agent
@@ -25,4 +28,5 @@ def get_read_only_tools() -> list[BaseTool]:
         propose_cancellation,
         get_clinic_knowledge,
         search_clinic_knowledge,
+        describe_service,
     ]

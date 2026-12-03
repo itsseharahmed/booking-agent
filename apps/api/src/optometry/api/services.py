@@ -10,9 +10,11 @@ from sqlalchemy.orm import Session
 
 from optometry.auth.admin_dependencies import get_current_admin
 from optometry.cache.admin_invalidation import invalidate_admin_availability
-from optometry.cache.redis_client import create_redis_client
+from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.appointment_service import AppointmentService
 from optometry.db.session import get_db
+from optometry.knowledge.embeddings import Embedder
+from optometry.knowledge.refresh import get_knowledge_embedder, refresh_practice_index
 from optometry.schemas.appointment_service import (
     AppointmentServiceCreate,
     AppointmentServiceRead,
@@ -26,7 +28,15 @@ router = APIRouter(prefix="/services", tags=["Services"])
 DbSession = Annotated[Session, Depends(get_db)]
 
 # provides redis for administrative cache invalidation
-RedisClient = Annotated[Redis, Depends(create_redis_client)]
+RedisClient = Annotated[Redis, Depends(get_shared_redis_client)]
+
+
+# provides the embedder used to refresh the service fragments
+def get_service_embedder() -> Embedder:
+    return get_knowledge_embedder()
+
+
+ServiceEmbedder = Annotated[Embedder, Depends(get_service_embedder)]
 
 
 @router.post(
@@ -37,7 +47,10 @@ RedisClient = Annotated[Redis, Depends(create_redis_client)]
 )
 # creates a new service.
 def create_service(
-    payload: AppointmentServiceCreate, db: DbSession, redis_client: RedisClient
+    payload: AppointmentServiceCreate,
+    db: DbSession,
+    redis_client: RedisClient,
+    embedder: ServiceEmbedder,
 ) -> AppointmentService:
     service = AppointmentService(**payload.model_dump())
     db.add(service)
@@ -52,10 +65,15 @@ def create_service(
             detail="Service name already exists",
         ) from exc
 
+    service_id = service.id
+
+    # the assistant answers from the index, so it has to follow the write
+    refresh_practice_index(db, embedder)
+
     # invalidate availability for the affected service
     invalidate_admin_availability(
         redis_client,
-        service_id=service.id,
+        service_id=service_id,
     )
     db.refresh(service)
     return service
@@ -101,6 +119,7 @@ def update_service(
     payload: AppointmentServiceUpdate,
     db: DbSession,
     redis_client: RedisClient,
+    embedder: ServiceEmbedder,
 ) -> AppointmentService:
     service = db.get(AppointmentService, service_id)
 
@@ -120,10 +139,13 @@ def update_service(
             detail="Service name already exists",
         ) from exc
 
+    # the assistant answers from the index, so it has to follow the write
+    refresh_practice_index(db, embedder)
+
     # invalidate availability for the affected service
     invalidate_admin_availability(
         redis_client,
-        service_id=service.id,
+        service_id=service_id,
     )
     db.refresh(service)
     return service
@@ -136,7 +158,10 @@ def update_service(
 )
 # deletes the service record.
 def delete_service(
-    service_id: int, db: DbSession, redis_client: RedisClient
+    service_id: int,
+    db: DbSession,
+    redis_client: RedisClient,
+    embedder: ServiceEmbedder,
 ) -> Response:
     service = db.get(AppointmentService, service_id)
 
@@ -157,9 +182,13 @@ def delete_service(
         ) from exc
 
     db.commit()
+
+    # the assistant answers from the index, so it has to follow the write
+    refresh_practice_index(db, embedder)
+
     # invalidate availability for the affected service
     invalidate_admin_availability(
         redis_client,
-        service_id=service.id,
+        service_id=service_id,
     )
     return Response(status_code=204)

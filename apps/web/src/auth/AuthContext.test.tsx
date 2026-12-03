@@ -33,7 +33,8 @@ afterEach(() => {
 
 describe("Session handling", () => {
   it("signs out after an authenticated API returns 401", async () => {
-    const mockFetch = vi.fn()
+    const mockFetch = vi
+      .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({ access_token: "test-jwt" }),

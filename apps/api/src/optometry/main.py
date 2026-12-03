@@ -4,6 +4,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from optometry.api import appointments, auth, patients
 from optometry.api.admin_auth import router as admin_auth_router
 from optometry.api.admin_clinic_knowledge import router as admin_clinic_knowledge_router
+from optometry.api.admin_practice_knowledge import (
+    router as admin_practice_knowledge_router,
+)
 from optometry.api.agent_chat import router as agent_chat_router
 from optometry.api.agent_confirmations import router as agent_confirmations_router
 from optometry.api.availability import router as availability_router
@@ -54,6 +57,7 @@ def create_app() -> FastAPI:
     app.include_router(agent_confirmations_router)
     app.include_router(agent_chat_router)
     app.include_router(admin_clinic_knowledge_router)
+    app.include_router(admin_practice_knowledge_router)
     app.include_router(clinic_knowledge_router)
 
     return app

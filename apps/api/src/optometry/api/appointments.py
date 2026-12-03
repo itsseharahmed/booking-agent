@@ -16,7 +16,7 @@ from optometry.booking.service import (
     list_appointments,
 )
 from optometry.cache.availability_cache import invalidate_availability
-from optometry.cache.redis_client import create_redis_client
+from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.appointment import Appointment
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
@@ -40,7 +40,7 @@ CurrentPatient = Annotated[Patient, Depends(get_current_patient)]
 
 # provides redis for appointment cache invalidation
 def get_redis_client() -> Redis:
-    return create_redis_client()
+    return get_shared_redis_client()
 
 
 RedisClient = Annotated[Redis, Depends(get_redis_client)]
