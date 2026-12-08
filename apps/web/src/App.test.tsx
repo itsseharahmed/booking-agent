@@ -7,6 +7,19 @@ import App from "./App";
 // stub must answer each path with the shape that endpoint returns.
 function createFetchStub() {
   return vi.fn((input: string) => {
+    // both providers mount, so each asks for a session first; 401 is
+    // the normal answer for a visitor who has not signed in
+    if (input.endsWith("/auth/refresh")) {
+      return Promise.resolve({
+        ok: false,
+        status: 401,
+        json: async () => ({}),
+      });
+    }
+
+    if (input.endsWith("/auth/logout")) {
+      return Promise.resolve({ ok: true, status: 204 });
+    }
     if (input.startsWith("/auth/login")) {
       return Promise.resolve({
         ok: true,
@@ -44,11 +57,13 @@ describe("Authenticated application routing", () => {
     vi.unstubAllGlobals();
   });
 
-  it("redirects unauthenticated patients to login", () => {
+  it("redirects unauthenticated patients to login", async () => {
+    vi.stubGlobal("fetch", createFetchStub());
+
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { name: /welcome back/i }),
+      await screen.findByRole("heading", { name: /welcome back/i }),
     ).toBeInTheDocument();
   });
 
@@ -56,7 +71,8 @@ describe("Authenticated application routing", () => {
     vi.stubGlobal("fetch", createFetchStub());
 
     render(<App />);
-
+    // the login form only appears once the session check has resolved
+    await screen.findByRole("heading", { name: /welcome back/i });
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: "patient@example.com" },
     });

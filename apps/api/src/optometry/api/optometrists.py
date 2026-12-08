@@ -136,6 +136,80 @@ def assign_optometrist_to_clinic(
     return assignment
 
 
+@router.get(
+    "/{optometrist_id}/clinics",
+    response_model=list[OptometristClinicRead],
+)
+# lists the clinics an optometrist is assigned to.
+def list_optometrist_clinics(
+    optometrist_id: int,
+    db: DbSession,
+) -> list[OptometristClinic]:
+    """Return every clinic assignment for this optometrist."""
+
+    optometrist = db.get(Optometrist, optometrist_id)
+
+    if optometrist is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Optometrist not found",
+        )
+
+    statement = (
+        select(OptometristClinic)
+        .where(OptometristClinic.optometrist_id == optometrist_id)
+        .order_by(OptometristClinic.clinic_id)
+    )
+
+    return list(db.scalars(statement).all())
+
+
+@router.delete(
+    "/{optometrist_id}/clinics/{clinic_id}",
+    status_code=204,
+    dependencies=[Depends(get_current_admin)],
+)
+# removes an optometrist's assignment to a clinic.
+def unassign_optometrist_from_clinic(
+    optometrist_id: int,
+    clinic_id: int,
+    db: DbSession,
+    redis_client: RedisClient,
+) -> Response:
+    """Remove a clinic assignment, unless shifts still depend on it."""
+
+    assignment = db.get(
+        OptometristClinic,
+        (optometrist_id, clinic_id),
+    )
+
+    if assignment is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Optometrist is not assigned to this clinic",
+        )
+
+    # working_schedules references the assignment, so the shifts have to
+    # go first; removing them here would silently delete the doctor's hours
+    try:
+        with db.begin_nested():
+            db.delete(assignment)
+            db.flush()
+    except IntegrityError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="Remove the shifts at this clinic before unassigning",
+        ) from exc
+
+    db.commit()
+    # invalidate availability for the affected optometrist
+    invalidate_admin_availability(
+        redis_client,
+        optometrist_id=optometrist_id,
+    )
+    return Response(status_code=204)
+
+
 @router.patch(
     "/{optometrist_id}",
     response_model=OptometristRead,

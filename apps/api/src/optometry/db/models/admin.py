@@ -3,7 +3,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Index, String, func, text
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from optometry.db.base import Base
@@ -30,6 +30,15 @@ class Admin(Base):
         Boolean,
         nullable=False,
         server_default="true",
+    )
+
+    # bumped on sign out so every outstanding refresh token for this
+    # account stops working
+    token_version: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
     )
 
     created_at: Mapped[datetime] = mapped_column(

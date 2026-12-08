@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import "./LoginPage.css";
@@ -10,7 +10,9 @@ export default function RegisterPage() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  // uncontrolled: React mirrors a controlled value into the DOM
+  // value attribute, which puts the typed password in the page markup
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -21,6 +23,8 @@ export default function RegisterPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+
+    const password = passwordRef.current?.value ?? "";
 
     if (password.length < 12) {
       setError("Password must contain at least 12 characters.");
@@ -105,8 +109,7 @@ export default function RegisterPage() {
               minLength={12}
               maxLength={128}
               required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              ref={passwordRef}
             />
 
             <p className="auth-help">Use at least 12 characters.</p>

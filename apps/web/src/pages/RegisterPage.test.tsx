@@ -19,6 +19,18 @@ describe("Patient registration", () => {
     const mockFetch = vi.fn((input: string, init?: RequestInit) => {
       calls.push(input);
 
+      // both providers mount, so each asks for a session first
+      if (input.endsWith("/auth/refresh")) {
+        return Promise.resolve({
+          ok: false,
+          status: 401,
+          json: async () => ({}),
+        });
+      }
+
+      if (input.endsWith("/auth/logout")) {
+        return Promise.resolve({ ok: true, status: 204 });
+      }
       if (input.startsWith("/auth/register")) {
         return Promise.resolve({
           ok: true,
@@ -75,16 +87,20 @@ describe("Patient registration", () => {
       ).toBeInTheDocument();
     });
 
-    expect(calls[0]).toBe("/auth/register");
-    expect(calls[1]).toBe("/auth/login");
+    // ignore the session-restore calls both providers make on mount
+    const authCalls = calls.filter(
+      (path) =>
+        !path.endsWith("/auth/refresh") && !path.endsWith("/auth/logout"),
+    );
 
-    expect(mockFetch).toHaveBeenNthCalledWith(
-      1,
+    expect(authCalls[0]).toBe("/auth/register");
+    expect(authCalls[1]).toBe("/auth/login");
+
+    expect(mockFetch).toHaveBeenCalledWith(
       "/auth/register",
       expect.objectContaining({ method: "POST" }),
     );
-    expect(mockFetch).toHaveBeenNthCalledWith(
-      2,
+    expect(mockFetch).toHaveBeenCalledWith(
       "/auth/login",
       expect.objectContaining({ method: "POST" }),
     );

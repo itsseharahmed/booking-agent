@@ -30,6 +30,12 @@ ADMIN_LOGIN_SCOPE = "admin-auth-login"
 ADMIN_LOGIN_LIMIT = 5
 ADMIN_LOGIN_WINDOW_SECONDS = 60
 
+# refresh is cheap but it mints access tokens, so it is not unlimited.
+# The ceiling is high because every open tab refreshes on load.
+REFRESH_SCOPE = "auth-refresh"
+REFRESH_LIMIT = 30
+REFRESH_WINDOW_SECONDS = 60
+
 UNKNOWN_CLIENT = "unknown"
 
 
@@ -120,4 +126,15 @@ def enforce_admin_login_rate_limit(
         scope=ADMIN_LOGIN_SCOPE,
         limit=ADMIN_LOGIN_LIMIT,
         window_seconds=ADMIN_LOGIN_WINDOW_SECONDS,
+    )
+
+
+# limits access-token minting per caller
+def enforce_refresh_rate_limit(request: Request, client: AuthRedis) -> None:
+    _enforce(
+        request,
+        client,
+        scope=REFRESH_SCOPE,
+        limit=REFRESH_LIMIT,
+        window_seconds=REFRESH_WINDOW_SECONDS,
     )

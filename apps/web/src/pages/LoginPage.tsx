@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import "./LoginPage.css";
@@ -9,7 +9,9 @@ export default function LoginPage() {
   const location = useLocation();
 
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  // uncontrolled: React mirrors a controlled value into the DOM
+  // value attribute, which puts the typed password in the page markup
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -30,7 +32,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), passwordRef.current?.value ?? "");
       navigate(from, { replace: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Login failed.");
@@ -72,8 +74,7 @@ export default function LoginPage() {
               type="password"
               autoComplete="current-password"
               required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              ref={passwordRef}
             />
 
             {error && (

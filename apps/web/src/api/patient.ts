@@ -37,6 +37,29 @@ export type AppointmentService = {
   description: string | null;
 };
 
+export type Optometrist = {
+  id: number;
+  first_name: string;
+  last_name: string;
+  license_number: string | null;
+  is_active: boolean;
+};
+
+export type OptometristClinic = {
+  optometrist_id: number;
+  clinic_id: number;
+};
+
+export type WorkingSchedule = {
+  id: number;
+  optometrist_id: number;
+  clinic_id: number;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  is_active: boolean;
+};
+
 export type ClinicKnowledge = {
   clinic_id: number;
   hours_info: string | null;

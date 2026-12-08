@@ -35,8 +35,11 @@ def create_app() -> FastAPI:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=origins,
-            # tokens travel in the Authorization header, not in cookies
-            allow_credentials=False,
+            # the refresh token travels in an httpOnly cookie, so the
+            # browser only sends it when credentials are allowed. This
+            # forbids a wildcard origin, which is why origins is an
+            # explicit list rather than "*".
+            allow_credentials=True,
             allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Authorization", "Content-Type"],
             max_age=600,

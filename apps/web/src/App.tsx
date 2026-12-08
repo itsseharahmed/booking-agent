@@ -15,7 +15,9 @@ import AdminLayout from "./components/AdminLayout";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminClinicsPage from "./pages/AdminClinicsPage";
 import AdminKnowledgePage from "./pages/AdminKnowledgePage";
+import AdminOptometristsPage from "./pages/AdminOptometristsPage";
 import AdminPracticePage from "./pages/AdminPracticePage";
+import AdminSchedulesPage from "./pages/AdminSchedulesPage";
 import AdminServicesPage from "./pages/AdminServicesPage";
 
 export default function App() {
@@ -38,6 +40,14 @@ export default function App() {
                 <Route path="/admin/practice" element={<AdminPracticePage />} />
                 <Route path="/admin/locations" element={<AdminClinicsPage />} />
                 <Route path="/admin/services" element={<AdminServicesPage />} />
+                <Route
+                  path="/admin/optometrists"
+                  element={<AdminOptometristsPage />}
+                />
+                <Route
+                  path="/admin/schedules"
+                  element={<AdminSchedulesPage />}
+                />
                 <Route
                   path="/admin/knowledge"
                   element={<AdminKnowledgePage />}

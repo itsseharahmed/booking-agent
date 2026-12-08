@@ -36,6 +36,33 @@ def get_jwt_secret_key() -> str:
     return secret
 
 
+# decides whether refresh cookies are marked Secure.
+def get_cookie_secure() -> bool:
+    """Return False only when COOKIE_SECURE is explicitly disabled.
+
+    Defaults to True so a missing variable in production cannot
+    silently downgrade the refresh cookie to plain HTTP.
+    """
+    return os.getenv("COOKIE_SECURE", "true").strip().lower() != "false"
+
+
+# decides the SameSite policy for refresh cookies.
+def get_cookie_samesite() -> str:
+    """Return the SameSite policy for the refresh cookie.
+
+    "lax" is correct when the frontend and api share a site. A
+    deployment that serves them from different sites must set
+    COOKIE_SAMESITE=none, which browsers only honour together with
+    Secure, or the browser will drop the cookie on every request.
+    """
+    value = os.getenv("COOKIE_SAMESITE", "lax").strip().lower()
+
+    if value not in {"lax", "strict", "none"}:
+        raise RuntimeError("COOKIE_SAMESITE must be one of: lax, strict, none")
+
+    return value
+
+
 # loads the redis connection url
 def get_redis_url() -> str:
     redis_url = os.getenv("REDIS_DEVELOPMENT_URL")

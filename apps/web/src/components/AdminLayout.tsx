@@ -7,6 +7,8 @@ const navigation = [
   { label: "Practice information", path: "/admin/practice" },
   { label: "Clinics", path: "/admin/locations" },
   { label: "Services", path: "/admin/services" },
+  { label: "Optometrists", path: "/admin/optometrists" },
+  { label: "Schedules", path: "/admin/schedules" },
   { label: "Clinic information", path: "/admin/knowledge" },
 ];
 
