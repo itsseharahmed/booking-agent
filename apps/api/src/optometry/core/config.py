@@ -63,6 +63,24 @@ def get_cookie_samesite() -> str:
     return value
 
 
+# loads the public address the frontend is served from.
+def get_app_base_url() -> str:
+    """Return the base URL used to build links sent by email.
+
+    A reset link has to point at the frontend, which the API cannot
+    infer: the Host header is attacker-controlled, and trusting it is
+    how password reset poisoning works.
+    """
+    base_url = os.getenv("APP_BASE_URL")
+
+    if not base_url:
+        raise RuntimeError(
+            "APP_BASE_URL is not configured. Email links cannot be built without it."
+        )
+
+    return base_url.rstrip("/")
+
+
 # loads the transactional email api key, if one is configured.
 def get_resend_api_key() -> str | None:
     """Return the Resend API key, or None when email is not configured.

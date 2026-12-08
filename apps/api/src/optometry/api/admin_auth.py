@@ -1,15 +1,25 @@
 # administrator login endpoint.
 
+import logging
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from redis import Redis
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from optometry.auth.admin_service import authenticate_admin
+from optometry.auth.password_reset import (
+    ResetTokenError,
+    issue_admin_reset_token,
+    reset_admin_password,
+)
 from optometry.auth.rate_limit import (
     enforce_admin_login_rate_limit,
+    enforce_password_reset_rate_limit,
     enforce_refresh_rate_limit,
+    get_auth_redis,
 )
 from optometry.core.config import get_jwt_secret_key
 from optometry.core.cookies import (
@@ -25,8 +35,20 @@ from optometry.core.security import (
 )
 from optometry.db.models.admin import Admin
 from optometry.db.session import get_db
+from optometry.notifications.email import (
+    EmailDeliveryError,
+    EmailSender,
+    get_email_sender,
+)
+from optometry.notifications.messages import admin_password_reset
 from optometry.schemas.admin import AdminLogin
-from optometry.schemas.auth import TokenRead
+from optometry.schemas.auth import (
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    TokenRead,
+)
+
+logger = logging.getLogger(__name__)
 
 # the role claim that separates an admin refresh token from a patient one
 ADMIN_ROLE = "admin"
@@ -182,5 +204,63 @@ def logout(
     if admin is not None:
         admin.token_version += 1
         db.commit()
+
+    return response
+
+
+@router.post("/password-reset", status_code=status.HTTP_202_ACCEPTED)
+# emails a reset link if the address belongs to an active admin.
+def request_admin_password_reset(
+    payload: PasswordResetRequest,
+    db: DbSession,
+    request: Request,
+    redis_client: Annotated[Redis, Depends(get_auth_redis)],
+    email_sender: Annotated[EmailSender, Depends(get_email_sender)],
+) -> Response:
+    """Always answer 202, whether or not the address is an admin.
+
+    Telling a caller which addresses are administrators would hand them
+    the shortlist worth attacking.
+    """
+    enforce_password_reset_rate_limit(request, redis_client, payload.email)
+
+    admin = db.scalar(select(Admin).where(Admin.email == payload.email.lower()))
+
+    if admin is not None and admin.is_active:
+        raw_token = issue_admin_reset_token(db, admin)
+        db.commit()
+
+        try:
+            email_sender.send(admin_password_reset(to=admin.email, raw_token=raw_token))
+
+        except EmailDeliveryError:
+            logger.exception("Could not send an admin reset email")
+
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.post("/password-reset/confirm", status_code=status.HTTP_204_NO_CONTENT)
+# redeems an admin reset link and sets the new password.
+def confirm_admin_password_reset(
+    payload: PasswordResetConfirm,
+    db: DbSession,
+) -> Response:
+    """Set the new password and sign the admin out everywhere."""
+    try:
+        reset_admin_password(db, payload.token, payload.password)
+
+    except ResetTokenError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    db.commit()
+
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    clear_refresh_cookie(
+        response,
+        name=ADMIN_REFRESH_COOKIE,
+        path=ADMIN_REFRESH_PATH,
+    )
 
     return response

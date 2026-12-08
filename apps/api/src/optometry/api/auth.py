@@ -1,15 +1,33 @@
 # patient registration and login endpoints.
 
+import logging
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    Cookie,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
+from redis import Redis
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from optometry.auth.password_reset import (
+    ResetTokenError,
+    issue_patient_reset_token,
+    reset_patient_password,
+)
 from optometry.auth.rate_limit import (
     enforce_login_rate_limit,
+    enforce_password_reset_rate_limit,
     enforce_refresh_rate_limit,
     enforce_register_rate_limit,
+    get_auth_redis,
 )
 from optometry.auth.service import authenticate_patient, register_patient
 from optometry.core.config import get_jwt_secret_key
@@ -26,12 +44,22 @@ from optometry.core.security import (
 )
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
+from optometry.notifications.email import (
+    EmailDeliveryError,
+    EmailSender,
+    get_email_sender,
+)
+from optometry.notifications.messages import patient_password_reset
 from optometry.schemas.auth import (
+    PasswordResetConfirm,
+    PasswordResetRequest,
     PatientLogin,
     PatientRead,
     PatientRegister,
     TokenRead,
 )
+
+logger = logging.getLogger(__name__)
 
 # router for this api module.
 router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -200,5 +228,78 @@ def logout(
     if patient is not None:
         patient.token_version += 1
         db.commit()
+
+    return response
+
+
+@router.post(
+    "/password-reset",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+# emails a reset link if the address belongs to an active patient.
+def request_password_reset(
+    payload: PasswordResetRequest,
+    db: DbSession,
+    request: Request,
+    redis_client: Annotated[Redis, Depends(get_auth_redis)],
+    email_sender: Annotated[EmailSender, Depends(get_email_sender)],
+) -> Response:
+    """Always answer 202, whether or not the address has an account.
+
+    Any difference in the response would turn this endpoint into an
+    account lookup: an attacker could enumerate which of a list of
+    addresses are registered patients. The caller is told only that a
+    request was accepted.
+    """
+    enforce_password_reset_rate_limit(request, redis_client, payload.email)
+
+    patient = db.scalar(select(Patient).where(Patient.email == payload.email.lower()))
+
+    if patient is not None and patient.is_active:
+        raw_token = issue_patient_reset_token(db, patient)
+        db.commit()
+
+        try:
+            email_sender.send(
+                patient_password_reset(to=patient.email, raw_token=raw_token)
+            )
+
+        except EmailDeliveryError:
+            # the token is already stored, so a retry by the patient
+            # supersedes it; surfacing this would leak the account
+            logger.exception("Could not send a patient reset email")
+
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.post("/password-reset/confirm", status_code=status.HTTP_204_NO_CONTENT)
+# redeems a reset link and sets the new password.
+def confirm_password_reset(
+    payload: PasswordResetConfirm,
+    db: DbSession,
+) -> Response:
+    """Set the new password and sign the patient out everywhere.
+
+    Every failure returns the same 400, so a caller cannot tell an
+    unknown token from an expired or already-used one.
+    """
+    try:
+        reset_patient_password(db, payload.token, payload.password)
+
+    except ResetTokenError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    db.commit()
+
+    # the browser's refresh cookie is already dead because the account's
+    # token version moved; clearing it saves a pointless refresh call
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    clear_refresh_cookie(
+        response,
+        name=PATIENT_REFRESH_COOKIE,
+        path=PATIENT_REFRESH_PATH,
+    )
 
     return response

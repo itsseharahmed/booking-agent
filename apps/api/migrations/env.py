@@ -22,6 +22,9 @@ from optometry.db.models.patient import Patient  # noqa: F401
 from optometry.db.models.practice_knowledge import PracticeKnowledge  # noqa: F401
 from optometry.db.models.schema_check import SchemaCheck  # noqa: F401
 from optometry.db.models.working_schedule import WorkingSchedule  # noqa: F401
+from optometry.db.models.password_reset_token import (  # noqa: F401
+    PasswordResetToken,
+)
 
 # Alembic configuration loaded from alembic.ini.
 config = context.config

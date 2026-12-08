@@ -44,3 +44,20 @@ class PatientRead(BaseModel):
 class TokenRead(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+# handles a request for a password reset link.
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+
+# handles redeeming a reset link and setting the new password.
+class PasswordResetConfirm(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # token_urlsafe(32) is 43 characters; the bounds reject obvious junk
+    # before any database work happens
+    token: str = Field(min_length=20, max_length=256)
+    password: str = Field(min_length=12, max_length=128)
