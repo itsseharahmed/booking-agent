@@ -18,18 +18,30 @@ from optometry.agent.tools.confirmation import (
     confirm_request,
     prepare_confirmation,
 )
+from optometry.db.models.appointment_service import AppointmentService
+from optometry.db.models.clinic import Clinic
+from optometry.db.models.optometrist import Optometrist
 
 
 # checks successful cancellation and cache invalidation
 def test_fetch_cancel_appointment() -> None:
     db = MagicMock()
     redis_client = MagicMock()
+    # booking_names looks each record up by model class, so the stub has
+    # to answer per class or the names come back as mocks
+    db.get.side_effect = lambda model, pk: {
+        Clinic: SimpleNamespace(name="HavenView Optics"),
+        Optometrist: SimpleNamespace(first_name="Shahina", last_name="Shaikh"),
+        AppointmentService: SimpleNamespace(name="Comprehensive Eye Exam"),
+    }[model]
     now = datetime(2026, 11, 4, 15, 0, tzinfo=UTC)
     start = datetime(2026, 11, 10, 15, 0, tzinfo=UTC)
 
     appointment = SimpleNamespace(
         id=42,
+        clinic_id=1,
         optometrist_id=2,
+        service_id=3,
         start_at=start,
         status="cancelled",
         cancelled_at=now,
@@ -67,6 +79,14 @@ def test_fetch_cancel_appointment() -> None:
 
     assert result == {
         "appointment_id": 42,
+        # names and local times, so the model never shows an id or
+        # converts a timestamp itself
+        "clinic_name": "HavenView Optics",
+        "optometrist_name": "Shahina Shaikh",
+        "service_name": "Comprehensive Eye Exam",
+        "appointment_date": "2026-11-10",
+        "weekday": "Tuesday",
+        "start_time": "10:00 AM",
         "status": "cancelled",
         "cancelled_at": now.isoformat(),
     }

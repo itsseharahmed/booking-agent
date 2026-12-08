@@ -10,6 +10,7 @@ from redis import Redis
 from sqlalchemy.orm import Session
 
 from optometry.agent.tools.confirmation import CancellationDetails, consume_confirmation
+from optometry.agent.tools.naming import booking_names, local_time
 from optometry.booking.service import cancel_appointment
 from optometry.cache.availability_cache import invalidate_availability
 from optometry.cache.redis_client import create_redis_client
@@ -45,6 +46,16 @@ def fetch_cancel_appointment(
 
     return {
         "appointment_id": appointment.id,
+        # names so the model has something to say other than an id
+        **booking_names(
+            db,
+            clinic_id=appointment.clinic_id,
+            optometrist_id=appointment.optometrist_id,
+            service_id=appointment.service_id,
+        ),
+        "appointment_date": appointment.start_at.astimezone(TORONTO).date().isoformat(),
+        "weekday": appointment.start_at.astimezone(TORONTO).strftime("%A"),
+        "start_time": local_time(appointment.start_at),
         "status": appointment.status,
         "cancelled_at": (
             appointment.cancelled_at.isoformat()

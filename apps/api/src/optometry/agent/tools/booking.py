@@ -11,6 +11,7 @@ from redis import Redis
 from sqlalchemy.orm import Session
 
 from optometry.agent.tools.confirmation import BookingDetails, consume_confirmation
+from optometry.agent.tools.naming import booking_names, local_time
 from optometry.availability.service import get_availability
 from optometry.booking.service import create_appointment
 from optometry.cache.availability_cache import invalidate_availability
@@ -63,8 +64,19 @@ def fetch_book_appointment(
         "clinic_id": appointment.clinic_id,
         "optometrist_id": appointment.optometrist_id,
         "service_id": appointment.service_id,
+        # names so the model has something to say other than an id
+        **booking_names(
+            db,
+            clinic_id=appointment.clinic_id,
+            optometrist_id=appointment.optometrist_id,
+            service_id=appointment.service_id,
+        ),
         "start_at": appointment.start_at.isoformat(),
         "end_at": appointment.end_at.isoformat(),
+        "appointment_date": appointment.start_at.astimezone(TORONTO).date().isoformat(),
+        "weekday": appointment.start_at.astimezone(TORONTO).strftime("%A"),
+        "start_time": local_time(appointment.start_at),
+        "end_time": local_time(appointment.end_at),
         "appointment_price": str(appointment.appointment_price),
         "status": appointment.status,
     }

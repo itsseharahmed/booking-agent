@@ -32,7 +32,7 @@ class FakeGraph:
         messages = state["messages"]
         self.calls.append(messages)
 
-        assert config["recursion_limit"] == 12
+        assert config["recursion_limit"] == 30
 
         return {
             "messages": [

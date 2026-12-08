@@ -123,7 +123,7 @@ def run_conversation(
                 HumanMessage(content=message),
             ]
         },
-        config={"recursion_limit": 12},
+        config={"recursion_limit": 30},
     )
 
     messages = result["messages"]

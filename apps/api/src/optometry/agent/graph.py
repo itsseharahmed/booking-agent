@@ -1,6 +1,8 @@
 """Read-only LangGraph booking agent."""
 
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, SystemMessage
@@ -9,9 +11,19 @@ from langgraph.prebuilt import ToolNode, tools_condition
 
 from optometry.agent.tools.registry import get_read_only_tools
 
+# the clinics all run on Toronto time, so "today" means today there
+TORONTO = ZoneInfo("America/Toronto")
+
 SYSTEM_PROMPT = """
 You are an optometry appointment booking assistant.
 Be concise, helpful, and accurate.
+
+Dates:
+- Today's date and weekday are given above. Resolve relative dates such
+  as "this Thursday" or "tomorrow" from that date, never from memory.
+- Use the weekday a tool returned for a date. Never work out a weekday
+  name yourself and never state one a tool did not give you.
+- If a tool returns no weekday for a date, give the date alone.
 
 Information gathering:
 - Use tools to retrieve clinics, services, optometrists, and availability.
@@ -26,6 +38,12 @@ Booking:
 - If asked for available dates, check the next 7 calendar dates.
 - Present available slots grouped by date.
 - Call propose_booking only after the patient selects a verified slot.
+- After calling propose_booking, say what was proposed and that it is
+  waiting for them to approve it on screen. Do not ask them to reply
+  "yes" or to confirm in the chat: approval happens in the panel, and a
+  typed reply does nothing.
+- Never say an appointment is pending, submitted, being sent or in
+  progress. Either a tool confirmed it or nothing has happened yet.
 
 Cancellation:
 - Obtain the appointment ID.
@@ -86,7 +104,9 @@ Response formatting:
 - Do not claim booking or cancellation succeeded from chat alone.
 - Never show a database identifier to the patient. Service, clinic,
   optometrist and appointment IDs are for your tool calls only; refer to
-  everything by name.
+  everything by the name the tool returned alongside the id.
+- Use the times a tool gives you in start_time and end_time. Do not
+  convert or reformat the raw timestamps yourself.
 - Do not use Markdown tables. List items as short bullets with the name
   first, then a dash and the detail.
 - Never comment on the state of the data you retrieve. If entries look
@@ -100,8 +120,18 @@ def build_read_only_graph(model: BaseChatModel) -> Any:
     bound_model = model.bind_tools(tools)
 
     def call_model(state: MessagesState) -> dict[str, Any]:
+        # the model cannot resolve "this Thursday" without knowing what
+        # today is, and it guesses badly when left to infer it
+        today = datetime.now(TORONTO).date()
+
         messages = [
-            SystemMessage(content=SYSTEM_PROMPT),
+            SystemMessage(
+                content=(
+                    f"Today is {today.strftime('%A, %d %B %Y')} "
+                    f"({today.isoformat()}) in the clinic's timezone."
+                    f"\n{SYSTEM_PROMPT}"
+                )
+            ),
             *state["messages"],
         ]
 

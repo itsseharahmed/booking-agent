@@ -4,6 +4,10 @@ import hashlib
 import math
 
 from optometry.knowledge.embeddings import EMBEDDING_DIMENSIONS
+from optometry.notifications.email import (
+    EmailDeliveryError,
+    EmailMessage,
+)
 
 
 class DeterministicEmbedder:
@@ -45,3 +49,27 @@ class DeterministicEmbedder:
         self.query_calls.append(text)
 
         return self._vector(text)
+
+
+class RecordingEmailSender:
+    """Keeps every message in a list instead of sending it.
+
+    Tests assert on what would have gone out. Keeping the real
+    EmailMessage objects rather than formatted strings means an
+    assertion fails when a field moves, not only when wording changes.
+    """
+
+    def __init__(self) -> None:
+        self.sent: list[EmailMessage] = []
+
+    # records the message
+    def send(self, message: EmailMessage) -> None:
+        self.sent.append(message)
+
+
+class FailingEmailSender:
+    """Always refuses, for the paths that have to cope with an outage."""
+
+    # refuses the message the way a provider rejection does
+    def send(self, message: EmailMessage) -> None:
+        raise EmailDeliveryError("Email provider unavailable in this test")

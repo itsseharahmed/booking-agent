@@ -13,6 +13,7 @@ from optometry.agent.tools.availability import (
     check_appointment_availability,
     fetch_appointment_availability,
 )
+from optometry.agent.tools.naming import local_time
 
 
 # checks available slots and pricing
@@ -52,6 +53,9 @@ def test_fetch_appointment_availability() -> None:
         {
             "start": start.isoformat(),
             "end": end.isoformat(),
+            # the model must not convert timestamps itself
+            "start_time": local_time(start),
+            "end_time": local_time(end),
         }
     ]
 

@@ -8,6 +8,7 @@ from langchain_core.tools import tool
 from pydantic import Field
 from sqlalchemy.orm import Session
 
+from optometry.agent.tools.naming import booking_names, local_time
 from optometry.availability.service import get_availability
 from optometry.db.session import SessionLocal
 
@@ -41,12 +42,23 @@ def fetch_appointment_availability(
         "clinic_id": clinic_id,
         "optometrist_id": optometrist_id,
         "service_id": service_id,
+        # names so the model has something to say other than an id
+        **booking_names(
+            db,
+            clinic_id=clinic_id,
+            optometrist_id=optometrist_id,
+            service_id=service_id,
+        ),
         "appointment_date": appointment_date.isoformat(),
+        "weekday": appointment_date.strftime("%A"),
         "appointment_price": str(price),
         "slots": [
             {
                 "start": slot.start.isoformat(),
                 "end": slot.end.isoformat(),
+                # clinic-local, so the model never converts a timezone
+                "start_time": local_time(slot.start),
+                "end_time": local_time(slot.end),
             }
             for slot in slots
         ],

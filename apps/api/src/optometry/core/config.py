@@ -63,6 +63,30 @@ def get_cookie_samesite() -> str:
     return value
 
 
+# loads the transactional email api key, if one is configured.
+def get_resend_api_key() -> str | None:
+    """Return the Resend API key, or None when email is not configured.
+
+    A missing key is not an error. Development and the test suite run
+    without one and fall back to logging the message, so the invite
+    flow stays usable before a provider account exists.
+    """
+    return os.getenv("RESEND_API_KEY") or None
+
+
+# loads the address outgoing email is sent from.
+def get_email_from_address() -> str:
+    address = os.getenv("EMAIL_FROM_ADDRESS")
+
+    if not address:
+        raise RuntimeError(
+            "EMAIL_FROM_ADDRESS is not configured. "
+            "Resend only accepts a sender on a verified domain."
+        )
+
+    return address
+
+
 # loads the redis connection url
 def get_redis_url() -> str:
     redis_url = os.getenv("REDIS_DEVELOPMENT_URL")

@@ -108,8 +108,8 @@ def test_preflight_is_answered(monkeypatch: Any) -> None:
     assert "POST" in response.headers["access-control-allow-methods"]
 
 
-# checks credentials are not permitted with the allowed origins
-def test_credentials_are_not_allowed(monkeypatch: Any) -> None:
+# checks credentials are permitted, which the refresh cookie depends on
+def test_credentials_are_allowed(monkeypatch: Any) -> None:
     monkeypatch.setattr(
         "optometry.main.get_cors_allowed_origins",
         lambda: ["http://localhost:5173"],
@@ -122,7 +122,10 @@ def test_credentials_are_not_allowed(monkeypatch: Any) -> None:
         headers={"Origin": "http://localhost:5173"},
     )
 
-    assert "access-control-allow-credentials" not in response.headers
+    # without this header the browser discards the refresh cookie and
+    # every reload signs the user out again
+    assert response.headers["access-control-allow-credentials"] == "true"
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
 
 
 # checks no middleware is added when no origins are configured

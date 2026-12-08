@@ -24,13 +24,13 @@ dependencies = [
     "email-validator>=2,<3",        #required by the EmailStr schema fields
     "pgvector>=0.3,<1",             #vector column type and distance operators
     "fastembed>=0.9,<1",            #local ONNX embeddings, no API key needed
+    "httpx>=0.27,<1",               #transactional email provider calls
 ]
 
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8,<10",                #runs tests
-    "httpx>=0.27,<1",               #supports API testing
     "ruff>=0.9",                    #linting and formatting
     "mypy>=1.14",                   #static type checking
 ]
