@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminSchedulesPage from "./AdminSchedulesPage";
+import type { AdminAccess } from "../auth/useAdminAccess";
 
 const mockAdminFetch = vi.fn();
 const mockLogout = vi.fn();
@@ -12,6 +13,39 @@ vi.mock("../auth/AdminAuthContext", () => ({
     logout: mockLogout,
   }),
 }));
+
+// the page renders outside AdminLayout here, so the signed-in admin's
+// permissions are supplied directly; tests default to the owner
+const ownerAccess: AdminAccess = {
+  ready: true,
+  failed: false,
+  isOwner: true,
+  canManage: () => true,
+};
+
+const access = vi.hoisted(() => ({ current: null as AdminAccess | null }));
+
+vi.mock("../auth/useAdminAccess", () => ({
+  useAdminAccess: () => access.current,
+}));
+
+beforeEach(() => {
+  access.current = ownerAccess;
+});
+
+afterEach(() => {
+  access.current = ownerAccess;
+});
+
+// a staff admin who manages only the given clinics
+function staffAccess(clinicIds: number[]): AdminAccess {
+  return {
+    ready: true,
+    failed: false,
+    isOwner: false,
+    canManage: (clinicId) => clinicIds.includes(clinicId),
+  };
+}
 
 const shaikh = {
   id: 7,
@@ -251,7 +285,9 @@ describe("Admin schedules", () => {
     fireEvent.click(await screen.findByText("Shahina Shaikh"));
 
     const remove = (
-      await screen.findAllByRole("button", { name: "Remove" })
+      await screen.findAllByRole("button", {
+        name: "Remove",
+      })
     )[0];
 
     mockAdminFetch.mockResolvedValueOnce({ ok: true, status: 204 });
@@ -292,5 +328,39 @@ describe("Admin schedules", () => {
         body: JSON.stringify({ start_time: "18:00" }),
       }),
     );
+  });
+});
+
+describe("Admin schedules as staff", () => {
+  it("shows other clinics' shifts without controls", async () => {
+    // the doctor works only at HavenView, which this staff does not manage
+    access.current = staffAccess([2]);
+
+    render(<AdminSchedulesPage />);
+
+    fireEvent.click(await screen.findByText("Shahina Shaikh"));
+
+    expect(
+      await screen.findByText(/Thursday at HavenView Optics/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/not assigned to any clinic you manage/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Clinic")).not.toBeInTheDocument();
+  });
+
+  it("keeps full controls at a clinic they manage", async () => {
+    access.current = staffAccess([1]);
+
+    render(<AdminSchedulesPage />);
+
+    fireEvent.click(await screen.findByText("Shahina Shaikh"));
+
+    expect(
+      await screen.findAllByRole("button", { name: "Pause" }),
+    ).toHaveLength(2);
+    expect(screen.getByLabelText("Clinic")).toBeInTheDocument();
   });
 });

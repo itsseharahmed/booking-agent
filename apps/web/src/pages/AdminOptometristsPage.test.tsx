@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminOptometristsPage from "./AdminOptometristsPage";
+import type { AdminAccess } from "../auth/useAdminAccess";
 
 const mockAdminFetch = vi.fn();
 const mockLogout = vi.fn();
@@ -12,6 +13,39 @@ vi.mock("../auth/AdminAuthContext", () => ({
     logout: mockLogout,
   }),
 }));
+
+// the page renders outside AdminLayout here, so the signed-in admin's
+// permissions are supplied directly; tests default to the owner
+const ownerAccess: AdminAccess = {
+  ready: true,
+  failed: false,
+  isOwner: true,
+  canManage: () => true,
+};
+
+const access = vi.hoisted(() => ({ current: null as AdminAccess | null }));
+
+vi.mock("../auth/useAdminAccess", () => ({
+  useAdminAccess: () => access.current,
+}));
+
+beforeEach(() => {
+  access.current = ownerAccess;
+});
+
+afterEach(() => {
+  access.current = ownerAccess;
+});
+
+// a staff admin who manages only the given clinics
+function staffAccess(clinicIds: number[]): AdminAccess {
+  return {
+    ready: true,
+    failed: false,
+    isOwner: false,
+    canManage: (clinicId) => clinicIds.includes(clinicId),
+  };
+}
 
 const shaikh = {
   id: 7,
@@ -215,5 +249,42 @@ describe("Admin optometrists", () => {
     });
 
     expect(mockAdminFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("Admin optometrists as staff", () => {
+  it("hides adding and editing doctors", async () => {
+    access.current = staffAccess([2]);
+
+    render(<AdminOptometristsPage />);
+
+    fireEvent.click(await screen.findByText("Shahina Shaikh"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/managed by the\s+practice owner/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Add an optometrist")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Stop taking appointments" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("assigns only at their own clinic and shows the rest read-only", async () => {
+    // manages Lawrence; the doctor already works at HavenView
+    access.current = staffAccess([2]);
+
+    render(<AdminOptometristsPage />);
+
+    fireEvent.click(await screen.findByText("Shahina Shaikh"));
+
+    expect(
+      await screen.findByRole("button", { name: "Assign Lawrence Optical" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Remove HavenView Optics" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("HavenView Optics")).toBeInTheDocument();
+    expect(screen.getByText("· assigned")).toBeInTheDocument();
   });
 });

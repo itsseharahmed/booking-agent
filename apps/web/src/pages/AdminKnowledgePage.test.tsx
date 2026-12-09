@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminKnowledgePage from "./AdminKnowledgePage";
+import type { AdminAccess } from "../auth/useAdminAccess";
 
 const mockAdminFetch = vi.fn();
 const mockLogout = vi.fn();
@@ -12,6 +13,39 @@ vi.mock("../auth/AdminAuthContext", () => ({
     logout: mockLogout,
   }),
 }));
+
+// the page renders outside AdminLayout here, so the signed-in admin's
+// permissions are supplied directly; tests default to the owner
+const ownerAccess: AdminAccess = {
+  ready: true,
+  failed: false,
+  isOwner: true,
+  canManage: () => true,
+};
+
+const access = vi.hoisted(() => ({ current: null as AdminAccess | null }));
+
+vi.mock("../auth/useAdminAccess", () => ({
+  useAdminAccess: () => access.current,
+}));
+
+beforeEach(() => {
+  access.current = ownerAccess;
+});
+
+afterEach(() => {
+  access.current = ownerAccess;
+});
+
+// a staff admin who manages only the given clinics
+function staffAccess(clinicIds: number[]): AdminAccess {
+  return {
+    ready: true,
+    failed: false,
+    isOwner: false,
+    canManage: (clinicId) => clinicIds.includes(clinicId),
+  };
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -101,5 +135,32 @@ describe("Admin clinic knowledge", () => {
         method: "PUT",
       }),
     );
+  });
+});
+
+describe("Admin clinic knowledge as staff", () => {
+  it("lists only the clinics they manage", async () => {
+    access.current = staffAccess([2]);
+
+    render(
+      <MemoryRouter>
+        <AdminKnowledgePage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("No clinics found.")).toBeInTheDocument();
+    expect(screen.queryByText("Test Clinic")).not.toBeInTheDocument();
+  });
+
+  it("shows a clinic they manage", async () => {
+    access.current = staffAccess([1]);
+
+    render(
+      <MemoryRouter>
+        <AdminKnowledgePage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Test Clinic")).toBeInTheDocument();
   });
 });

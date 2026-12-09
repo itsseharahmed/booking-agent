@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { useAdminAuth } from "../auth/AdminAuthContext";
+import { useAdminAccess } from "../auth/useAdminAccess";
 import type { Clinic } from "../api/patient";
 import "./AdminKnowledgePage.css";
 
@@ -33,6 +34,7 @@ const fields: { key: keyof KnowledgeFields; label: string }[] = [
 
 export default function AdminKnowledgePage() {
   const { adminFetch } = useAdminAuth();
+  const access = useAdminAccess();
 
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -152,6 +154,11 @@ export default function AdminKnowledgePage() {
 
   const selectedClinic = clinics.find((clinic) => clinic.id === selected);
 
+  // staff see only the clinics they manage; the owner sees them all
+  const visibleClinics = clinics.filter((clinic) =>
+    access.canManage(clinic.id),
+  );
+
   return (
     <main className="admin-page">
       <header className="admin-header">
@@ -176,16 +183,23 @@ export default function AdminKnowledgePage() {
         </p>
       )}
 
-      {loading ? (
+      {access.failed && (
+        <p className="error" role="alert">
+          Could not load your account details, so editing is turned off.
+          Reload the page to try again.
+        </p>
+      )}
+
+      {loading || !access.ready ? (
         <p role="status">Loading clinics...</p>
       ) : (
         <div className="admin-columns">
           <aside className="admin-clinic-list">
             <h2>Clinics</h2>
 
-            {clinics.length === 0 && <p>No clinics found.</p>}
+            {visibleClinics.length === 0 && <p>No clinics found.</p>}
 
-            {clinics.map((clinic) => (
+            {visibleClinics.map((clinic) => (
               <button
                 key={clinic.id}
                 type="button"

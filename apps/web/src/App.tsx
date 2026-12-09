@@ -11,6 +11,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import { AdminAuthProvider } from "./auth/AdminAuthContext";
 import AdminProtectedRoute from "./auth/AdminProtectedRoute";
+import OwnerOnlyRoute from "./auth/OwnerOnlyRoute";
 import AdminLayout from "./components/AdminLayout";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminClinicsPage from "./pages/AdminClinicsPage";
@@ -82,11 +83,9 @@ export default function App() {
               <Route element={<AdminLayout />}>
                 <Route
                   path="/admin"
-                  element={<Navigate to="/admin/practice" replace />}
+                  element={<Navigate to="/admin/locations" replace />}
                 />
-                <Route path="/admin/practice" element={<AdminPracticePage />} />
                 <Route path="/admin/locations" element={<AdminClinicsPage />} />
-                <Route path="/admin/services" element={<AdminServicesPage />} />
                 <Route
                   path="/admin/optometrists"
                   element={<AdminOptometristsPage />}
@@ -99,7 +98,19 @@ export default function App() {
                   path="/admin/knowledge"
                   element={<AdminKnowledgePage />}
                 />
-                <Route path="/admin/team" element={<AdminTeamPage />} />
+
+                {/* practice-wide pages: staff are sent to Clinics */}
+                <Route element={<OwnerOnlyRoute />}>
+                  <Route
+                    path="/admin/practice"
+                    element={<AdminPracticePage />}
+                  />
+                  <Route
+                    path="/admin/services"
+                    element={<AdminServicesPage />}
+                  />
+                  <Route path="/admin/team" element={<AdminTeamPage />} />
+                </Route>
               </Route>
             </Route>
 

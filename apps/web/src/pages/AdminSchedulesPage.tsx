@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useAdminAuth } from "../auth/AdminAuthContext";
+import { useAdminAccess } from "../auth/useAdminAccess";
 import type {
   Clinic,
   Optometrist,
@@ -26,6 +27,7 @@ const emptyShift: ShiftDraft = {
 
 export default function AdminSchedulesPage() {
   const { adminFetch } = useAdminAuth();
+  const access = useAdminAccess();
 
   const [optometrists, setOptometrists] = useState<Optometrist[]>([]);
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -242,6 +244,11 @@ export default function AdminSchedulesPage() {
     assigned.includes(clinic.id),
   );
 
+  // shifts can only be added where this admin manages the clinic
+  const addableClinics = assignedClinics.filter((clinic) =>
+    access.canManage(clinic.id),
+  );
+
   return (
     <main className="admin-page">
       <header className="admin-header">
@@ -267,7 +274,14 @@ export default function AdminSchedulesPage() {
         </p>
       )}
 
-      {loading ? (
+      {access.failed && (
+        <p className="error" role="alert">
+          Could not load your account details, so editing is turned off.
+          Reload the page to try again.
+        </p>
+      )}
+
+      {loading || !access.ready ? (
         <p role="status">Loading schedules...</p>
       ) : (
         <div className="admin-columns">
@@ -316,153 +330,176 @@ export default function AdminSchedulesPage() {
 
                 {shifts.length === 0 && <p>No shifts yet.</p>}
 
-                {shifts.map((shift) => (
-                  <div className="admin-field" key={shift.id}>
-                    <label htmlFor={`shift-${shift.id}-start`}>
-                      {WEEKDAYS[shift.day_of_week]} at{" "}
-                      {clinicName(shift.clinic_id)}
-                      {shift.is_active ? "" : " (inactive)"}
-                    </label>
+                {shifts.map((shift) =>
+                  access.canManage(shift.clinic_id) ? (
+                    <div className="admin-field" key={shift.id}>
+                      <label htmlFor={`shift-${shift.id}-start`}>
+                        {WEEKDAYS[shift.day_of_week]} at{" "}
+                        {clinicName(shift.clinic_id)}
+                        {shift.is_active ? "" : " (inactive)"}
+                      </label>
 
-                    <input
-                      id={`shift-${shift.id}-start`}
-                      type="time"
-                      disabled={busy}
-                      defaultValue={toTimeInput(shift.start_time)}
-                      onBlur={(event) => {
-                        const value = event.target.value;
-
-                        if (value && value !== toTimeInput(shift.start_time)) {
-                          void patchShift(
-                            shift,
-                            { start_time: value },
-                            "Start time updated.",
-                          );
-                        }
-                      }}
-                    />
-
-                    <input
-                      aria-label={`${WEEKDAYS[shift.day_of_week]} end time`}
-                      type="time"
-                      disabled={busy}
-                      defaultValue={toTimeInput(shift.end_time)}
-                      onBlur={(event) => {
-                        const value = event.target.value;
-
-                        if (value && value !== toTimeInput(shift.end_time)) {
-                          void patchShift(
-                            shift,
-                            { end_time: value },
-                            "End time updated.",
-                          );
-                        }
-                      }}
-                    />
-
-                    <div className="admin-topic-actions">
-                      <button
-                        type="button"
+                      <input
+                        id={`shift-${shift.id}-start`}
+                        type="time"
                         disabled={busy}
-                        onClick={() =>
-                          void patchShift(
-                            shift,
-                            { is_active: !shift.is_active },
-                            shift.is_active
-                              ? "Shift paused."
-                              : "Shift resumed.",
-                          )
-                        }
-                      >
-                        {shift.is_active ? "Pause" : "Resume"}
-                      </button>
-                      <button
-                        type="button"
+                        defaultValue={toTimeInput(shift.start_time)}
+                        onBlur={(event) => {
+                          const value = event.target.value;
+
+                          if (value && value !== toTimeInput(shift.start_time)) {
+                            void patchShift(
+                              shift,
+                              { start_time: value },
+                              "Start time updated.",
+                            );
+                          }
+                        }}
+                      />
+
+                      <input
+                        aria-label={`${WEEKDAYS[shift.day_of_week]} end time`}
+                        type="time"
                         disabled={busy}
-                        onClick={() => void deleteShift(shift)}
-                      >
-                        Remove
-                      </button>
+                        defaultValue={toTimeInput(shift.end_time)}
+                        onBlur={(event) => {
+                          const value = event.target.value;
+
+                          if (value && value !== toTimeInput(shift.end_time)) {
+                            void patchShift(
+                              shift,
+                              { end_time: value },
+                              "End time updated.",
+                            );
+                          }
+                        }}
+                      />
+
+                      <div className="admin-topic-actions">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void patchShift(
+                              shift,
+                              { is_active: !shift.is_active },
+                              shift.is_active
+                                ? "Shift paused."
+                                : "Shift resumed.",
+                            )
+                          }
+                        >
+                          {shift.is_active ? "Pause" : "Resume"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void deleteShift(shift)}
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ) : (
+                    // a shift at a clinic this admin does not manage is
+                    // shown for context, since it is why a new one can clash
+                    <div className="admin-field" key={shift.id}>
+                      <p>
+                        {WEEKDAYS[shift.day_of_week]} at{" "}
+                        {clinicName(shift.clinic_id)}
+                        {shift.is_active ? "" : " (inactive)"}:{" "}
+                        {toTimeInput(shift.start_time)}–
+                        {toTimeInput(shift.end_time)}
+                      </p>
+                    </div>
+                  ),
+                )}
 
-                <h2>Add a shift</h2>
+                {addableClinics.length === 0 ? (
+                  <p>
+                    This optometrist is not assigned to any clinic you manage,
+                    so you cannot add shifts for them.
+                  </p>
+                ) : (
+                  <>
+                    <h2>Add a shift</h2>
 
-                <form onSubmit={(event) => void addShift(event)}>
-                  <div className="admin-field">
-                    <label htmlFor="shift-clinic">Clinic</label>
-                    <select
-                      id="shift-clinic"
-                      disabled={busy}
-                      value={newShift.clinic_id}
-                      onChange={(event) =>
-                        setNewShift((current) => ({
-                          ...current,
-                          clinic_id: event.target.value,
-                        }))
-                      }
-                    >
-                      <option value="">Choose a clinic</option>
-                      {assignedClinics.map((clinic) => (
-                        <option key={clinic.id} value={String(clinic.id)}>
-                          {clinic.name}
-                        </option>
-                      ))}
-                    </select>
+                    <form onSubmit={(event) => void addShift(event)}>
+                      <div className="admin-field">
+                        <label htmlFor="shift-clinic">Clinic</label>
+                        <select
+                          id="shift-clinic"
+                          disabled={busy}
+                          value={newShift.clinic_id}
+                          onChange={(event) =>
+                            setNewShift((current) => ({
+                              ...current,
+                              clinic_id: event.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">Choose a clinic</option>
+                          {addableClinics.map((clinic) => (
+                            <option key={clinic.id} value={String(clinic.id)}>
+                              {clinic.name}
+                            </option>
+                          ))}
+                        </select>
 
-                    <label htmlFor="shift-day">Day</label>
-                    <select
-                      id="shift-day"
-                      disabled={busy}
-                      value={newShift.day_of_week}
-                      onChange={(event) =>
-                        setNewShift((current) => ({
-                          ...current,
-                          day_of_week: event.target.value,
-                        }))
-                      }
-                    >
-                      {WEEKDAYS.map((label, index) => (
-                        <option key={label} value={String(index)}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                        <label htmlFor="shift-day">Day</label>
+                        <select
+                          id="shift-day"
+                          disabled={busy}
+                          value={newShift.day_of_week}
+                          onChange={(event) =>
+                            setNewShift((current) => ({
+                              ...current,
+                              day_of_week: event.target.value,
+                            }))
+                          }
+                        >
+                          {WEEKDAYS.map((label, index) => (
+                            <option key={label} value={String(index)}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
 
-                    <label htmlFor="shift-start">Start time</label>
-                    <input
-                      id="shift-start"
-                      type="time"
-                      disabled={busy}
-                      value={newShift.start_time}
-                      onChange={(event) =>
-                        setNewShift((current) => ({
-                          ...current,
-                          start_time: event.target.value,
-                        }))
-                      }
-                    />
+                        <label htmlFor="shift-start">Start time</label>
+                        <input
+                          id="shift-start"
+                          type="time"
+                          disabled={busy}
+                          value={newShift.start_time}
+                          onChange={(event) =>
+                            setNewShift((current) => ({
+                              ...current,
+                              start_time: event.target.value,
+                            }))
+                          }
+                        />
 
-                    <label htmlFor="shift-end">End time</label>
-                    <input
-                      id="shift-end"
-                      type="time"
-                      disabled={busy}
-                      value={newShift.end_time}
-                      onChange={(event) =>
-                        setNewShift((current) => ({
-                          ...current,
-                          end_time: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
+                        <label htmlFor="shift-end">End time</label>
+                        <input
+                          id="shift-end"
+                          type="time"
+                          disabled={busy}
+                          value={newShift.end_time}
+                          onChange={(event) =>
+                            setNewShift((current) => ({
+                              ...current,
+                              end_time: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
 
-                  <button className="admin-save" type="submit" disabled={busy}>
-                    {busy ? "Working..." : "Add shift"}
-                  </button>
-                </form>
+                      <button className="admin-save" type="submit" disabled={busy}>
+                        {busy ? "Working..." : "Add shift"}
+                      </button>
+                    </form>
+                  </>
+                )}
               </>
             )}
           </section>

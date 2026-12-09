@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from optometry.auth.admin_dependencies import require_clinic_access, require_owner
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
+from optometry.db.models.admin import ADMIN_ROLE_OWNER, Admin
 from optometry.db.models.clinic import Clinic
 from optometry.db.session import get_db
 from optometry.schemas.clinic import (
@@ -128,7 +129,6 @@ def update_clinic_appointment_price(
 @router.patch(
     "/{clinic_id}",
     response_model=ClinicRead,
-    dependencies=[Depends(require_clinic_access)],
 )
 # updates the clinic record; staff may edit the clinics they manage.
 def update_clinic(
@@ -136,13 +136,24 @@ def update_clinic(
     payload: ClinicUpdate,
     db: DatabaseSession,
     redis_client: RedisClient,
+    admin: Annotated[Admin, Depends(require_clinic_access)],
 ) -> Clinic:
+    changes = payload.model_dump(exclude_unset=True)
+
+    # closing a clinic stops every booking there, so it is the owner's
+    # decision even though staff may edit the clinic's other details
+    if "is_active" in changes and admin.role != ADMIN_ROLE_OWNER:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the practice owner can open or close a clinic",
+        )
+
     clinic = db.get(Clinic, clinic_id)
 
     if clinic is None:
         raise HTTPException(status_code=404, detail="Clinic not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    for field, value in changes.items():
         setattr(clinic, field, value)
 
     db.commit()

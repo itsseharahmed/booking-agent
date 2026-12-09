@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAdminAuth } from "../auth/AdminAuthContext";
 import { parseAdminProfile, type AdminProfile } from "../auth/adminProfile";
+import type { AdminOutletContext } from "../auth/useAdminAccess";
 import "../styles/layout.css";
 
 type NavigationItem = {
@@ -29,6 +30,8 @@ export default function AdminLayout() {
   // null until loaded; owner-only links stay hidden until the server
   // confirms the role, so staff never see them flash into view
   const [profile, setProfile] = useState<AdminProfile | null>(null);
+  // pages stop waiting and turn editing off when the profile fails
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -37,14 +40,19 @@ export default function AdminLayout() {
       try {
         const response = await adminFetch("/admin/me");
 
-        if (!response.ok) return;
+        if (!response.ok) {
+          throw new Error(`status ${response.status}`);
+        }
 
         const loaded = parseAdminProfile(await response.json());
 
         if (active) setProfile(loaded);
-      } catch {
-        // the pages still work without the profile; only the owner-only
-        // links stay hidden, and the server enforces access regardless
+      } catch (cause) {
+        // owner-only links stay hidden and editing is turned off; the
+        // server enforces access regardless, but say why in the console
+        console.warn("Could not load the admin profile", cause);
+
+        if (active) setFailed(true);
       }
     }
 
@@ -112,8 +120,8 @@ export default function AdminLayout() {
         </header>
 
         <div className="site-content">
-          {/* pages can read the profile with useOutletContext */}
-          <Outlet context={profile} />
+          {/* pages read this through useAdminAccess */}
+          <Outlet context={{ profile, failed } satisfies AdminOutletContext} />
         </div>
       </div>
     </div>

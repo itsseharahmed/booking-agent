@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminClinicsPage from "./AdminClinicsPage";
+import type { AdminAccess } from "../auth/useAdminAccess";
 
 const mockAdminFetch = vi.fn();
 const mockLogout = vi.fn();
@@ -12,6 +13,39 @@ vi.mock("../auth/AdminAuthContext", () => ({
     logout: mockLogout,
   }),
 }));
+
+// the page renders outside AdminLayout here, so the signed-in admin's
+// permissions are supplied directly; tests default to the owner
+const ownerAccess: AdminAccess = {
+  ready: true,
+  failed: false,
+  isOwner: true,
+  canManage: () => true,
+};
+
+const access = vi.hoisted(() => ({ current: null as AdminAccess | null }));
+
+vi.mock("../auth/useAdminAccess", () => ({
+  useAdminAccess: () => access.current,
+}));
+
+beforeEach(() => {
+  access.current = ownerAccess;
+});
+
+afterEach(() => {
+  access.current = ownerAccess;
+});
+
+// a staff admin who manages only the given clinics
+function staffAccess(clinicIds: number[]): AdminAccess {
+  return {
+    ready: true,
+    failed: false,
+    isOwner: false,
+    canManage: (clinicId) => clinicIds.includes(clinicId),
+  };
+}
 
 const havenview = {
   id: 1,
@@ -254,5 +288,61 @@ describe("Admin clinics", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /unable to load clinics/i,
     );
+  });
+});
+
+describe("Admin clinics as staff", () => {
+  it("lists only the clinics they manage, without owner controls", async () => {
+    access.current = staffAccess([1]);
+
+    render(<AdminClinicsPage />);
+
+    expect(await screen.findByText("HavenView Optics")).toBeInTheDocument();
+    expect(screen.queryByText("Lawrence Optical")).not.toBeInTheDocument();
+    expect(screen.queryByText("Add a clinic")).not.toBeInTheDocument();
+  });
+
+  it("edits details but shows the price read-only", async () => {
+    access.current = staffAccess([1]);
+
+    render(<AdminClinicsPage />);
+
+    fireEvent.click(await screen.findByText("HavenView Optics"));
+
+    expect(
+      screen.getByRole("button", { name: "Save details" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Appointment price")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Close for bookings" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Appointment price: \$120\.00/)).toBeInTheDocument();
+  });
+
+  it("waits for the account before listing anything", () => {
+    access.current = {
+      ready: false,
+      failed: false,
+      isOwner: false,
+      canManage: () => false,
+    };
+
+    render(<AdminClinicsPage />);
+
+    expect(screen.getByText("Loading clinics...")).toBeInTheDocument();
+  });
+
+  it("turns editing off when the account cannot load", async () => {
+    access.current = {
+      ready: true,
+      failed: true,
+      isOwner: false,
+      canManage: () => false,
+    };
+
+    render(<AdminClinicsPage />);
+
+    expect(await screen.findByText(/editing is turned off/i)).toBeInTheDocument();
+    expect(screen.queryByText("HavenView Optics")).not.toBeInTheDocument();
   });
 });

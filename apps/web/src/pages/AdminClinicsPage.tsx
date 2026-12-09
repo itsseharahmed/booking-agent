@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useAdminAuth } from "../auth/AdminAuthContext";
+import { useAdminAccess } from "../auth/useAdminAccess";
 import type { Clinic } from "../api/patient";
 import "./AdminKnowledgePage.css";
 
@@ -88,6 +89,7 @@ function firstMissingField(details: Details): string | null {
 
 export default function AdminClinicsPage() {
   const { adminFetch } = useAdminAuth();
+  const access = useAdminAccess();
 
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
@@ -310,6 +312,11 @@ export default function AdminClinicsPage() {
 
   const selectedClinic = clinics.find((clinic) => clinic.id === selected);
 
+  // staff see only the clinics they manage; the owner sees them all
+  const visibleClinics = clinics.filter((clinic) =>
+    access.canManage(clinic.id),
+  );
+
   return (
     <main className="admin-page">
       <header className="admin-header">
@@ -335,16 +342,23 @@ export default function AdminClinicsPage() {
         </p>
       )}
 
-      {loading ? (
+      {access.failed && (
+        <p className="error" role="alert">
+          Could not load your account details, so editing is turned off.
+          Reload the page to try again.
+        </p>
+      )}
+
+      {loading || !access.ready ? (
         <p role="status">Loading clinics...</p>
       ) : (
         <div className="admin-columns">
           <aside className="admin-clinic-list">
             <h2>Clinics</h2>
 
-            {clinics.length === 0 && <p>No clinics yet.</p>}
+            {visibleClinics.length === 0 && <p>No clinics yet.</p>}
 
-            {clinics.map((clinic) => (
+            {visibleClinics.map((clinic) => (
               <button
                 key={clinic.id}
                 type="button"
@@ -360,18 +374,20 @@ export default function AdminClinicsPage() {
               </button>
             ))}
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setAdding(true);
-                setSelected(null);
-                setError("");
-                setNotice("");
-              }}
-            >
-              <strong>Add a clinic</strong>
-            </button>
+            {access.isOwner && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setAdding(true);
+                  setSelected(null);
+                  setError("");
+                  setNotice("");
+                }}
+              >
+                <strong>Add a clinic</strong>
+              </button>
+            )}
           </aside>
 
           <section className="admin-editor">
@@ -419,7 +435,11 @@ export default function AdminClinicsPage() {
             ) : selected === null || !selectedClinic ? (
               <div className="admin-placeholder">
                 <h2>Select a clinic</h2>
-                <p>Choose a location to edit its address and price.</p>
+                <p>
+                  {access.isOwner
+                    ? "Choose a location to edit its address and price."
+                    : "Choose a location to edit its address and phone."}
+                </p>
               </div>
             ) : (
               <>
@@ -455,41 +475,51 @@ export default function AdminClinicsPage() {
                   </button>
                 </form>
 
-                <div className="admin-field">
-                  <label htmlFor="appointment-price">Appointment price</label>
-                  <input
-                    id="appointment-price"
-                    type="text"
-                    inputMode="decimal"
-                    disabled={busy}
-                    value={price}
-                    onChange={(event) => setPrice(event.target.value)}
-                  />
+                {access.isOwner ? (
+                  <div className="admin-field">
+                    <label htmlFor="appointment-price">Appointment price</label>
+                    <input
+                      id="appointment-price"
+                      type="text"
+                      inputMode="decimal"
+                      disabled={busy}
+                      value={price}
+                      onChange={(event) => setPrice(event.target.value)}
+                    />
 
-                  <div className="admin-topic-actions">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void savePrice()}
-                    >
-                      Save price
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void setActive(
-                          selectedClinic,
-                          !selectedClinic.is_active,
-                        )
-                      }
-                    >
-                      {selectedClinic.is_active
-                        ? "Close for bookings"
-                        : "Open for bookings"}
-                    </button>
+                    <div className="admin-topic-actions">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void savePrice()}
+                      >
+                        Save price
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void setActive(
+                            selectedClinic,
+                            !selectedClinic.is_active,
+                          )
+                        }
+                      >
+                        {selectedClinic.is_active
+                          ? "Close for bookings"
+                          : "Open for bookings"}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="admin-field">
+                    <p>
+                      Appointment price: ${selectedClinic.appointment_price}.
+                      Prices and opening or closing a clinic are set by the
+                      practice owner.
+                    </p>
+                  </div>
+                )}
               </>
             )}
           </section>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useAdminAuth } from "../auth/AdminAuthContext";
+import { useAdminAccess } from "../auth/useAdminAccess";
 import type { Clinic, Optometrist, OptometristClinic } from "../api/patient";
 import "./AdminKnowledgePage.css";
 
@@ -18,6 +19,7 @@ const emptyDraft: Draft = {
 
 export default function AdminOptometristsPage() {
   const { adminFetch } = useAdminAuth();
+  const access = useAdminAccess();
 
   const [optometrists, setOptometrists] = useState<Optometrist[]>([]);
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -270,6 +272,12 @@ export default function AdminOptometristsPage() {
     (optometrist) => optometrist.id === selected,
   );
 
+  // staff change assignments only at their own clinics, but still see
+  // where else a doctor works, since that explains clashing hours
+  const listedClinics = clinics.filter(
+    (clinic) => access.canManage(clinic.id) || assigned.includes(clinic.id),
+  );
+
   return (
     <main className="admin-page">
       <header className="admin-header">
@@ -295,7 +303,14 @@ export default function AdminOptometristsPage() {
         </p>
       )}
 
-      {loading ? (
+      {access.failed && (
+        <p className="error" role="alert">
+          Could not load your account details, so editing is turned off.
+          Reload the page to try again.
+        </p>
+      )}
+
+      {loading || !access.ready ? (
         <p role="status">Loading optometrists...</p>
       ) : (
         <div className="admin-columns">
@@ -323,18 +338,20 @@ export default function AdminOptometristsPage() {
               </button>
             ))}
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setAdding(true);
-                setSelected(null);
-                setError("");
-                setNotice("");
-              }}
-            >
-              <strong>Add an optometrist</strong>
-            </button>
+            {access.isOwner && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setAdding(true);
+                  setSelected(null);
+                  setError("");
+                  setNotice("");
+                }}
+              >
+                <strong>Add an optometrist</strong>
+              </button>
+            )}
           </aside>
 
           <section className="admin-editor">
@@ -398,7 +415,11 @@ export default function AdminOptometristsPage() {
             ) : selected === null || !selectedOptometrist ? (
               <div className="admin-placeholder">
                 <h2>Select an optometrist</h2>
-                <p>Choose someone to edit their details and clinics.</p>
+                <p>
+                  {access.isOwner
+                    ? "Choose someone to edit their details and clinics."
+                    : "Choose someone to manage which of your clinics they work at."}
+                </p>
               </div>
             ) : (
               <>
@@ -407,74 +428,87 @@ export default function AdminOptometristsPage() {
                   {selectedOptometrist.last_name}
                 </h2>
 
-                <form onSubmit={(event) => void saveDetails(event)}>
-                  <div className="admin-field">
-                    <label htmlFor="first-name">First name</label>
-                    <input
-                      id="first-name"
-                      type="text"
-                      maxLength={100}
-                      disabled={busy}
-                      value={draft.first_name}
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          first_name: event.target.value,
-                        }))
-                      }
-                    />
+                {access.isOwner ? (
+                  <form onSubmit={(event) => void saveDetails(event)}>
+                    <div className="admin-field">
+                      <label htmlFor="first-name">First name</label>
+                      <input
+                        id="first-name"
+                        type="text"
+                        maxLength={100}
+                        disabled={busy}
+                        value={draft.first_name}
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            first_name: event.target.value,
+                          }))
+                        }
+                      />
 
-                    <label htmlFor="last-name">Last name</label>
-                    <input
-                      id="last-name"
-                      type="text"
-                      maxLength={100}
-                      disabled={busy}
-                      value={draft.last_name}
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          last_name: event.target.value,
-                        }))
-                      }
-                    />
+                      <label htmlFor="last-name">Last name</label>
+                      <input
+                        id="last-name"
+                        type="text"
+                        maxLength={100}
+                        disabled={busy}
+                        value={draft.last_name}
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            last_name: event.target.value,
+                          }))
+                        }
+                      />
 
-                    <label htmlFor="license">License number</label>
-                    <input
-                      id="license"
-                      type="text"
-                      maxLength={100}
-                      disabled={busy}
-                      value={draft.license_number}
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          license_number: event.target.value,
-                        }))
-                      }
-                    />
-                  </div>
+                      <label htmlFor="license">License number</label>
+                      <input
+                        id="license"
+                        type="text"
+                        maxLength={100}
+                        disabled={busy}
+                        value={draft.license_number}
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            license_number: event.target.value,
+                          }))
+                        }
+                      />
+                    </div>
 
-                  <div className="admin-topic-actions">
-                    <button type="submit" disabled={busy}>
-                      Save details
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void setActive(
-                          selectedOptometrist,
-                          !selectedOptometrist.is_active,
-                        )
-                      }
-                    >
-                      {selectedOptometrist.is_active
-                        ? "Stop taking appointments"
-                        : "Start taking appointments"}
-                    </button>
-                  </div>
-                </form>
+                    <div className="admin-topic-actions">
+                      <button type="submit" disabled={busy}>
+                        Save details
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void setActive(
+                            selectedOptometrist,
+                            !selectedOptometrist.is_active,
+                          )
+                        }
+                      >
+                        {selectedOptometrist.is_active
+                          ? "Stop taking appointments"
+                          : "Start taking appointments"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p>
+                    {selectedOptometrist.license_number
+                      ? `License ${selectedOptometrist.license_number}. `
+                      : ""}
+                    {selectedOptometrist.is_active
+                      ? "Taking appointments."
+                      : "Not taking appointments."}{" "}
+                    Names, licences and availability are managed by the
+                    practice owner.
+                  </p>
+                )}
 
                 <h2>Clinics</h2>
                 <p>
@@ -482,7 +516,7 @@ export default function AdminOptometristsPage() {
                   refused while shifts there still exist.
                 </p>
 
-                {clinics.map((clinic) => {
+                {listedClinics.map((clinic) => {
                   const isAssigned = assigned.includes(clinic.id);
                   const action = isAssigned ? "Remove" : "Assign";
 
@@ -492,16 +526,20 @@ export default function AdminOptometristsPage() {
                         {clinic.name}
                         {clinic.is_active ? "" : " (closed)"}
                       </span>
-                      {/* the name has to say which clinic: "Remove" alone
-                          repeats once per clinic and reads as ambiguous */}
-                      <button
-                        type="button"
-                        aria-label={`${action} ${clinic.name}`}
-                        disabled={busy || (!isAssigned && !clinic.is_active)}
-                        onClick={() => void toggleClinic(clinic, !isAssigned)}
-                      >
-                        {action}
-                      </button>
+                      {access.canManage(clinic.id) ? (
+                        /* the name has to say which clinic: "Remove" alone
+                           repeats once per clinic and reads as ambiguous */
+                        <button
+                          type="button"
+                          aria-label={`${action} ${clinic.name}`}
+                          disabled={busy || (!isAssigned && !clinic.is_active)}
+                          onClick={() => void toggleClinic(clinic, !isAssigned)}
+                        >
+                          {action}
+                        </button>
+                      ) : (
+                        <span> · assigned</span>
+                      )}
                     </div>
                   );
                 })}

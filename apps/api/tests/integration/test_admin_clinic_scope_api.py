@@ -227,6 +227,51 @@ def test_staff_cannot_change_price_even_at_own_clinic(client, staff, own) -> Non
 
     assert response.status_code == 403
 
+def test_staff_cannot_close_own_clinic(client, staff, own) -> None:
+    response = client.patch(
+        f"/clinics/{own.id}",
+        json={"is_active": False},
+        headers=staff,
+    )
+
+    assert response.status_code == 403
+
+
+def test_staff_cannot_sneak_closing_into_a_detail_edit(
+    client,
+    staff,
+    own,
+    test_session: Session,
+) -> None:
+    response = client.patch(
+        f"/clinics/{own.id}",
+        json={"name": "Renamed", "is_active": False},
+        headers=staff,
+    )
+
+    assert response.status_code == 403
+
+    # nothing in the request was applied, not even the allowed part
+    test_session.refresh(own)
+    assert own.name == "HavenView Optics"
+    assert own.is_active is True
+
+
+def test_owner_closes_and_reopens_a_clinic(client, owner, own) -> None:
+    closed = client.patch(
+        f"/clinics/{own.id}",
+        json={"is_active": False},
+        headers=owner,
+    )
+    reopened = client.patch(
+        f"/clinics/{own.id}",
+        json={"is_active": True},
+        headers=owner,
+    )
+
+    assert closed.status_code == 200
+    assert closed.json()["is_active"] is False
+    assert reopened.json()["is_active"] is True
 
 def test_owner_edits_any_clinic(client, owner, other) -> None:
     response = client.patch(
