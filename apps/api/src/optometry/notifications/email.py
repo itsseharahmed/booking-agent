@@ -62,7 +62,10 @@ class LoggingEmailSender:
 
     # records the message that would have been sent
     def send(self, message: EmailMessage) -> None:
-        logger.info(
+        # warning, not info: an email that should have gone out did not,
+        # which is worth seeing in any environment where this sender is
+        # active, and info is invisible at the default log level
+        logger.warning(
             "Email not sent (no provider configured)\nTo: %s\nSubject: %s\n\n%s",
             message.to,
             message.subject,

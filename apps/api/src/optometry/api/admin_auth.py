@@ -6,7 +6,7 @@ from typing import Annotated
 import jwt
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from redis import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from optometry.auth.admin_service import authenticate_admin
@@ -224,17 +224,26 @@ def request_admin_password_reset(
     """
     enforce_password_reset_rate_limit(request, redis_client, payload.email)
 
-    admin = db.scalar(select(Admin).where(Admin.email == payload.email.lower()))
+    # must match admin login exactly, for the same reason as the patient
+    # endpoint: an address that signs in has to be one that can reset
+    email = str(payload.email).strip().lower()
+    admin = db.scalar(select(Admin).where(func.lower(Admin.email) == email))
 
-    if admin is not None and admin.is_active:
-        raw_token = issue_admin_reset_token(db, admin)
-        db.commit()
+    if admin is None or not admin.is_active:
+        logger.info("Admin password reset requested; no active admin matched")
+        return Response(status_code=status.HTTP_202_ACCEPTED)
 
-        try:
-            email_sender.send(admin_password_reset(to=admin.email, raw_token=raw_token))
+    raw_token = issue_admin_reset_token(db, admin)
+    db.commit()
 
-        except EmailDeliveryError:
-            logger.exception("Could not send an admin reset email")
+    try:
+        email_sender.send(admin_password_reset(to=admin.email, raw_token=raw_token))
+
+    except EmailDeliveryError:
+        logger.exception("Could not send a reset email to admin %s", admin.id)
+
+    else:
+        logger.info("Password reset link issued to admin %s", admin.id)
 
     return Response(status_code=status.HTTP_202_ACCEPTED)
 

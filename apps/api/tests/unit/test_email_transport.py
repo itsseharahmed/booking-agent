@@ -69,7 +69,9 @@ def test_api_key_without_a_from_address_is_an_error(
 def test_logging_sender_records_the_body(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.INFO, logger="optometry.notifications.email"):
+    # warning, not info: info is invisible at the default level, which
+    # made the one sender whose job is to be read silent
+    with caplog.at_level(logging.WARNING, logger="optometry.notifications.email"):
         LoggingEmailSender().send(MESSAGE)
 
     # the invite link has to be copyable out of the log in development

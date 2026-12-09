@@ -18,10 +18,14 @@ from optometry.api.schedules import router as schedules_router
 from optometry.api.services import router as services_router
 from optometry.api.system import router as system_router
 from optometry.core.config import get_cors_allowed_origins
+from optometry.core.logging import configure_logging
 
 
 # builds the api application.
 def create_app() -> FastAPI:
+    # nothing else configures logging, so the app's own loggers would
+    # otherwise be silent below WARNING
+    configure_logging()
     app = FastAPI(
         title="Optometry Booking Agent",
         version="0.1.0",

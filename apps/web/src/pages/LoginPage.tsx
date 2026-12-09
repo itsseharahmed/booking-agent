@@ -15,6 +15,10 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // set by the reset page after a successful password change
+  const notice =
+    typeof location.state?.notice === "string" ? location.state.notice : "";
+
   const from =
     typeof location.state?.from === "string" &&
     location.state.from.startsWith("/") &&
@@ -77,6 +81,12 @@ export default function LoginPage() {
               ref={passwordRef}
             />
 
+            {notice && (
+              <p className="auth-notice" role="status">
+                {notice}
+              </p>
+            )}
+
             {error && (
               <p className="auth-error" role="alert">
                 {error}
@@ -87,6 +97,9 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
+          <p className="auth-switch">
+            <Link to="/forgot-password">Forgot your password?</Link>
+          </p>
           <p className="auth-switch">
             New here? <Link to="/register">Create an account</Link>
           </p>

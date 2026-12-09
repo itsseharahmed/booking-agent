@@ -14,6 +14,8 @@ import AdminProtectedRoute from "./auth/AdminProtectedRoute";
 import AdminLayout from "./components/AdminLayout";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminClinicsPage from "./pages/AdminClinicsPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import AdminKnowledgePage from "./pages/AdminKnowledgePage";
 import AdminOptometristsPage from "./pages/AdminOptometristsPage";
 import AdminPracticePage from "./pages/AdminPracticePage";
@@ -28,8 +30,50 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route
+              path="/forgot-password"
+              element={
+                <ForgotPasswordPage
+                  eyebrow="PATIENT PORTAL"
+                  requestPath="/auth/password-reset"
+                  signInPath="/login"
+                />
+              }
+            />
+            <Route
+              path="/reset-password"
+              element={
+                <ResetPasswordPage
+                  eyebrow="PATIENT PORTAL"
+                  confirmPath="/auth/password-reset/confirm"
+                  signInPath="/login"
+                  forgotPath="/forgot-password"
+                />
+              }
+            />
 
             <Route path="/admin/login" element={<AdminLoginPage />} />
+            <Route
+              path="/admin/forgot-password"
+              element={
+                <ForgotPasswordPage
+                  eyebrow="PRACTICE ADMINISTRATION"
+                  requestPath="/admin/auth/password-reset"
+                  signInPath="/admin/login"
+                />
+              }
+            />
+            <Route
+              path="/admin/reset-password"
+              element={
+                <ResetPasswordPage
+                  eyebrow="PRACTICE ADMINISTRATION"
+                  confirmPath="/admin/auth/password-reset/confirm"
+                  signInPath="/admin/login"
+                  forgotPath="/admin/forgot-password"
+                />
+              }
+            />
 
             <Route element={<AdminProtectedRoute />}>
               <Route element={<AdminLayout />}>

@@ -14,7 +14,7 @@ from fastapi import (
     status,
 )
 from redis import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from optometry.auth.password_reset import (
@@ -253,21 +253,31 @@ def request_password_reset(
     """
     enforce_password_reset_rate_limit(request, redis_client, payload.email)
 
-    patient = db.scalar(select(Patient).where(Patient.email == payload.email.lower()))
+    # must match login exactly: an address login accepts has to be one
+    # reset accepts, or a patient can sign in but never recover access
+    email = str(payload.email).strip().lower()
+    patient = db.scalar(select(Patient).where(func.lower(Patient.email) == email))
 
-    if patient is not None and patient.is_active:
-        raw_token = issue_patient_reset_token(db, patient)
-        db.commit()
+    if patient is None or not patient.is_active:
+        # the response stays 202 so callers cannot probe for accounts, but
+        # the server log is trusted and should say what happened; the
+        # address is left out because it may belong to nobody
+        logger.info("Password reset requested; no active patient matched")
+        return Response(status_code=status.HTTP_202_ACCEPTED)
 
-        try:
-            email_sender.send(
-                patient_password_reset(to=patient.email, raw_token=raw_token)
-            )
+    raw_token = issue_patient_reset_token(db, patient)
+    db.commit()
 
-        except EmailDeliveryError:
-            # the token is already stored, so a retry by the patient
-            # supersedes it; surfacing this would leak the account
-            logger.exception("Could not send a patient reset email")
+    try:
+        email_sender.send(patient_password_reset(to=patient.email, raw_token=raw_token))
+
+    except EmailDeliveryError:
+        # the token is already stored, so a retry by the patient
+        # supersedes it; surfacing this would leak the account
+        logger.exception("Could not send a reset email to patient %s", patient.id)
+
+    else:
+        logger.info("Password reset link issued to patient %s", patient.id)
 
     return Response(status_code=status.HTTP_202_ACCEPTED)
 

@@ -1,14 +1,21 @@
-import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useRef, useState, type FormEvent } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAdminAuth } from "../auth/AdminAuthContext";
 import "./LoginPage.css";
 
 export default function AdminLoginPage() {
   const { token, login } = useAdminAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  // uncontrolled: React mirrors a controlled value into the DOM
+  // value attribute, which puts the typed password in the page markup
+  const passwordRef = useRef<HTMLInputElement>(null);
+  // set by the reset page after a successful password change
+  const notice =
+    typeof location.state?.notice === "string" ? location.state.notice : "";
+
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -22,7 +29,7 @@ export default function AdminLoginPage() {
     setError("");
 
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), passwordRef.current?.value ?? "");
       navigate("/admin/knowledge", { replace: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to sign in.");
@@ -64,9 +71,14 @@ export default function AdminLoginPage() {
               type="password"
               autoComplete="current-password"
               required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              ref={passwordRef}
             />
+
+            {notice && (
+              <p className="auth-notice" role="status">
+                {notice}
+              </p>
+            )}
 
             {error && (
               <p className="auth-error" role="alert">
@@ -78,6 +90,9 @@ export default function AdminLoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
+          <p className="auth-switch">
+            <Link to="/admin/forgot-password">Forgot your password?</Link>
+          </p>
         </section>
       </div>
     </main>

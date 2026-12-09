@@ -1,5 +1,6 @@
 """Password reset: the security properties, not just the happy path."""
 
+import logging
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -403,3 +404,89 @@ def test_delivery_failure_still_answers_202(
         )
 
     assert response.status_code == 202
+
+
+# checks reset finds an address stored with capitals, as login does
+def test_mixed_case_stored_email_still_gets_a_link(
+    client: TestClient,
+    mailbox: RecordingEmailSender,
+    test_session: Session,
+) -> None:
+    address = f"Mixed.Case-{uuid4().hex}@Example.com"
+
+    test_session.add(
+        Patient(
+            first_name="Mixed",
+            last_name="Case",
+            email=address,
+            password_hash=hash_password(OLD_PASSWORD),
+            is_active=True,
+        )
+    )
+    test_session.flush()
+
+    # login compares case-insensitively, so reset must too, or a patient
+    # can sign in but never recover the account
+    response = client.post(
+        "/auth/password-reset",
+        json={"email": address.lower()},
+    )
+
+    assert response.status_code == 202
+    assert len(mailbox.sent) == 1
+
+
+# checks the admin lookup is case-insensitive as well
+def test_mixed_case_admin_email_still_gets_a_link(
+    client: TestClient,
+    mailbox: RecordingEmailSender,
+    test_session: Session,
+) -> None:
+    address = f"Front.Desk-{uuid4().hex}@Example.com"
+
+    test_session.add(
+        Admin(
+            email=address,
+            password_hash=hash_password(OLD_PASSWORD),
+            is_active=True,
+        )
+    )
+    test_session.flush()
+
+    response = client.post(
+        "/admin/auth/password-reset",
+        json={"email": address.upper()},
+    )
+
+    assert response.status_code == 202
+    assert len(mailbox.sent) == 1
+
+
+# checks the server log says when no account matched
+def test_unmatched_request_is_logged_without_the_address(
+    client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    address = f"nobody-{uuid4().hex}@example.com"
+
+    with caplog.at_level(logging.INFO, logger="optometry.api.auth"):
+        client.post("/auth/password-reset", json={"email": address})
+
+    # the response hides this; the trusted server log should not
+    assert "no active patient matched" in caplog.text
+    # an unmatched address may belong to nobody, so it stays out
+    assert address not in caplog.text
+
+
+# checks the server log records which patient a link went to
+def test_issued_link_is_logged_by_id(
+    client: TestClient,
+    patient: Patient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="optometry.api.auth"):
+        client.post("/auth/password-reset", json={"email": patient.email})
+
+    assert f"issued to patient {patient.id}" in caplog.text
+    # the id is enough to trace it; the address is not needed
+    assert patient.email not in caplog.text
