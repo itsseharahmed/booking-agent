@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from optometry.auth.admin_dependencies import get_current_admin
+from optometry.auth.admin_dependencies import require_clinic_access
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.db.session import get_db
@@ -20,7 +20,8 @@ from optometry.schemas.clinic_knowledge import (
 router = APIRouter(
     prefix="/admin/clinics",
     tags=["Admin Clinic Knowledge"],
-    dependencies=[Depends(get_current_admin)],
+    # every route here carries clinic_id in its path
+    dependencies=[Depends(require_clinic_access)],
 )
 
 logger = logging.getLogger(__name__)

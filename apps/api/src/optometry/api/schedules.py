@@ -8,9 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from optometry.auth.admin_dependencies import get_current_admin
+from optometry.auth.admin_dependencies import ensure_clinic_access, get_current_admin
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
+from optometry.db.models.admin import Admin
 from optometry.db.models.optometrist_clinic import OptometristClinic
 from optometry.db.models.working_schedule import WorkingSchedule
 from optometry.db.session import get_db
@@ -34,13 +35,17 @@ RedisClient = Annotated[Redis, Depends(get_shared_redis_client)]
     "",
     response_model=WorkingScheduleRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_admin)],
 )
 # creates a new schedule.
 def create_schedule(
-    payload: WorkingScheduleCreate, db: DbSession, redis_client: RedisClient
+    payload: WorkingScheduleCreate,
+    db: DbSession,
+    redis_client: RedisClient,
+    admin: Annotated[Admin, Depends(get_current_admin)],
 ) -> WorkingSchedule:
     """Create a weekly shift at an assigned clinic."""
+
+    ensure_clinic_access(db, admin, payload.clinic_id)
 
     assignment = db.get(
         OptometristClinic,
@@ -109,7 +114,6 @@ def list_schedules(
 @router.patch(
     "/{schedule_id}",
     response_model=WorkingScheduleRead,
-    dependencies=[Depends(get_current_admin)],
 )
 # updates the schedule record.
 def update_schedule(
@@ -117,6 +121,7 @@ def update_schedule(
     payload: WorkingScheduleUpdate,
     db: DbSession,
     redis_client: RedisClient,
+    admin: Annotated[Admin, Depends(get_current_admin)],
 ) -> WorkingSchedule:
     """Update a shift while preserving scheduling constraints."""
 
@@ -131,6 +136,12 @@ def update_schedule(
     changes = payload.model_dump(exclude_unset=True)
 
     new_clinic_id = changes.get("clinic_id", schedule.clinic_id)
+
+    # moving a shift needs access at both ends, or staff could pull a
+    # shift out of a clinic they do not manage, or push one into it
+    ensure_clinic_access(db, admin, schedule.clinic_id)
+    ensure_clinic_access(db, admin, new_clinic_id)
+
     new_start = changes.get("start_time", schedule.start_time)
     new_end = changes.get("end_time", schedule.end_time)
 
@@ -176,11 +187,13 @@ def update_schedule(
 @router.delete(
     "/{schedule_id}",
     status_code=204,
-    dependencies=[Depends(get_current_admin)],
 )
 # deletes the schedule record.
 def delete_schedule(
-    schedule_id: int, db: DbSession, redis_client: RedisClient
+    schedule_id: int,
+    db: DbSession,
+    redis_client: RedisClient,
+    admin: Annotated[Admin, Depends(get_current_admin)],
 ) -> Response:
     schedule = db.get(WorkingSchedule, schedule_id)
 
@@ -189,6 +202,8 @@ def delete_schedule(
             status_code=404,
             detail="Working schedule not found",
         )
+
+    ensure_clinic_access(db, admin, schedule.clinic_id)
 
     db.delete(schedule)
     db.commit()

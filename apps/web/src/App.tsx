@@ -14,6 +14,8 @@ import AdminProtectedRoute from "./auth/AdminProtectedRoute";
 import AdminLayout from "./components/AdminLayout";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminClinicsPage from "./pages/AdminClinicsPage";
+import AcceptInvitePage from "./pages/AcceptInvitePage";
+import AdminTeamPage from "./pages/AdminTeamPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import AdminKnowledgePage from "./pages/AdminKnowledgePage";
@@ -53,6 +55,7 @@ export default function App() {
             />
 
             <Route path="/admin/login" element={<AdminLoginPage />} />
+            <Route path="/admin/accept-invite" element={<AcceptInvitePage />} />
             <Route
               path="/admin/forgot-password"
               element={
@@ -96,6 +99,7 @@ export default function App() {
                   path="/admin/knowledge"
                   element={<AdminKnowledgePage />}
                 />
+                <Route path="/admin/team" element={<AdminTeamPage />} />
               </Route>
             </Route>
 

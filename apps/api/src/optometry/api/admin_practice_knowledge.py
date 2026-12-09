@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from optometry.auth.admin_dependencies import get_current_admin
+from optometry.auth.admin_dependencies import get_current_admin, require_owner
 from optometry.db.models.practice_knowledge import PracticeKnowledge
 from optometry.db.session import get_db
 from optometry.knowledge.embeddings import Embedder, get_embedder
@@ -20,9 +20,10 @@ from optometry.schemas.practice_knowledge import (
 router = APIRouter(
     prefix="/admin/practice-knowledge",
     tags=["Admin Practice Knowledge"],
+    # any admin may read, since staff answer patients' questions too;
+    # changes affect every clinic, so they are owner-only below
     dependencies=[Depends(get_current_admin)],
 )
-
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -59,7 +60,11 @@ def get_practice_knowledge(topic: TopicPath, db: DbSession) -> PracticeKnowledge
     return record
 
 
-@router.put("/{topic}", response_model=PracticeKnowledgeRead)
+@router.put(
+    "/{topic}",
+    response_model=PracticeKnowledgeRead,
+    dependencies=[Depends(require_owner)],
+)
 def upsert_practice_knowledge(
     topic: TopicPath,
     payload: PracticeKnowledgeUpdate,
@@ -85,7 +90,11 @@ def upsert_practice_knowledge(
     return record
 
 
-@router.delete("/{topic}", status_code=204)
+@router.delete(
+    "/{topic}",
+    status_code=204,
+    dependencies=[Depends(require_owner)],
+)
 def delete_practice_knowledge(
     topic: TopicPath,
     db: DbSession,

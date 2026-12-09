@@ -1,0 +1,46 @@
+.team-clinics {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.team-clinics legend {
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.team-clinics label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.team-invites {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-invites li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e7ebe4;
+}
+
+.team-invites strong {
+  display: block;
+  font-size: 14px;
+}
+
+.team-invites span {
+  color: #6b7a73;
+  font-size: 13px;
+}

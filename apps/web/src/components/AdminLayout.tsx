@@ -1,25 +1,67 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { useAdminAuth } from "../auth/AdminAuthContext";
+import { parseAdminProfile, type AdminProfile } from "../auth/adminProfile";
 import "../styles/layout.css";
 
-const navigation = [
-  { label: "Practice information", path: "/admin/practice" },
+type NavigationItem = {
+  label: string;
+  path: string;
+  // practice-wide pages: staff would only meet 403s there
+  ownerOnly?: boolean;
+};
+
+const navigation: NavigationItem[] = [
+  { label: "Practice information", path: "/admin/practice", ownerOnly: true },
   { label: "Clinics", path: "/admin/locations" },
-  { label: "Services", path: "/admin/services" },
+  { label: "Services", path: "/admin/services", ownerOnly: true },
   { label: "Optometrists", path: "/admin/optometrists" },
   { label: "Schedules", path: "/admin/schedules" },
   { label: "Clinic information", path: "/admin/knowledge" },
+  { label: "Team", path: "/admin/team", ownerOnly: true },
 ];
 
 export default function AdminLayout() {
-  const { logout } = useAdminAuth();
+  const { adminFetch, logout } = useAdminAuth();
   const navigate = useNavigate();
+
+  // null until loaded; owner-only links stay hidden until the server
+  // confirms the role, so staff never see them flash into view
+  const [profile, setProfile] = useState<AdminProfile | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const response = await adminFetch("/admin/me");
+
+        if (!response.ok) return;
+
+        const loaded = parseAdminProfile(await response.json());
+
+        if (active) setProfile(loaded);
+      } catch {
+        // the pages still work without the profile; only the owner-only
+        // links stay hidden, and the server enforces access regardless
+      }
+    }
+
+    void load();
+
+    return () => {
+      active = false;
+    };
+  }, [adminFetch]);
 
   function handleLogout() {
     logout();
     navigate("/admin/login", { replace: true });
   }
+
+  const isOwner = profile?.role === "owner";
+  const visible = navigation.filter((item) => !item.ownerOnly || isOwner);
 
   return (
     <div className="site-shell">
@@ -38,7 +80,7 @@ export default function AdminLayout() {
         <div className="site-navigation-heading">MANAGE</div>
 
         <nav className="site-navigation" aria-label="Admin navigation">
-          {navigation.map((item) => (
+          {visible.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -58,7 +100,11 @@ export default function AdminLayout() {
 
       <div className="site-workspace">
         <header className="site-topbar">
-          <span className="site-topbar-label">PRACTICE ADMINISTRATION</span>
+          <span className="site-topbar-label">
+            {profile
+              ? `${profile.email} · ${isOwner ? "Owner" : "Staff"}`
+              : "PRACTICE ADMINISTRATION"}
+          </span>
 
           <button type="button" className="site-logout" onClick={handleLogout}>
             Sign out
@@ -66,7 +112,8 @@ export default function AdminLayout() {
         </header>
 
         <div className="site-content">
-          <Outlet />
+          {/* pages can read the profile with useOutletContext */}
+          <Outlet context={profile} />
         </div>
       </div>
     </div>

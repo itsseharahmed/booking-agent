@@ -8,9 +8,15 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from optometry.auth.admin_dependencies import get_current_admin
+from optometry.auth.admin_dependencies import (
+    ensure_clinic_access,
+    get_current_admin,
+    require_clinic_access,
+    require_owner,
+)
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
+from optometry.db.models.admin import Admin
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.optometrist import Optometrist
 from optometry.db.models.optometrist_clinic import OptometristClinic
@@ -39,7 +45,7 @@ RedisClient = Annotated[Redis, Depends(get_shared_redis_client)]
     "",
     response_model=OptometristRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
 # creates a new optometrist.
 def create_optometrist(
@@ -77,7 +83,6 @@ def list_optometrists(
     "/{optometrist_id}/clinics",
     response_model=OptometristClinicRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_admin)],
 )
 # handles the assign optometrist to clinic workflow.
 def assign_optometrist_to_clinic(
@@ -85,8 +90,16 @@ def assign_optometrist_to_clinic(
     payload: OptometristClinicCreate,
     db: DbSession,
     redis_client: RedisClient,
+    admin: Annotated[Admin, Depends(get_current_admin)],
 ) -> OptometristClinic:
-    """Assign an existing optometrist to an existing clinic."""
+    """Assign an existing optometrist to an existing clinic.
+
+    Staff may assign any doctor, but only to a clinic they manage.
+    """
+
+    # the clinic arrives in the body, so it is checked here rather than
+    # by a path dependency
+    ensure_clinic_access(db, admin, payload.clinic_id)
 
     optometrist = db.get(Optometrist, optometrist_id)
 
@@ -167,7 +180,7 @@ def list_optometrist_clinics(
 @router.delete(
     "/{optometrist_id}/clinics/{clinic_id}",
     status_code=204,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_clinic_access)],
 )
 # removes an optometrist's assignment to a clinic.
 def unassign_optometrist_from_clinic(
@@ -213,7 +226,7 @@ def unassign_optometrist_from_clinic(
 @router.patch(
     "/{optometrist_id}",
     response_model=OptometristRead,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
 # updates the optometrist record.
 def update_optometrist(
@@ -243,7 +256,7 @@ def update_optometrist(
 @router.delete(
     "/{optometrist_id}",
     status_code=204,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
 # deletes the optometrist record.
 def delete_optometrist(

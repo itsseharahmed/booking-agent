@@ -17,7 +17,7 @@ from optometry.core.security import (
     create_admin_access_token,
     hash_password,
 )
-from optometry.db.models.admin import Admin
+from optometry.db.models.admin import ADMIN_ROLE_OWNER, Admin
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.db.session import get_db
@@ -40,6 +40,7 @@ def admin_client(test_session: Session) -> Iterator[TestClient]:
     admin = Admin(
         email=f"knowledge-{uuid4().hex}@example.com",
         password_hash=hash_password("SecurePassword123!"),
+        role=ADMIN_ROLE_OWNER,
         is_active=True,
     )
     test_session.add(admin)

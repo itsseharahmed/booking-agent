@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from optometry.core.security import hash_password
-from optometry.db.models.admin import Admin
+from optometry.db.models.admin import ADMIN_ROLE_OWNER, ADMIN_ROLES, Admin
 
 
 # creates a new admin.
@@ -14,7 +14,17 @@ def create_admin(
     db: Session,
     email: str,
     password: str,
+    role: str = ADMIN_ROLE_OWNER,
 ) -> Admin:
+    """Create an admin directly, bypassing invitations.
+
+    Defaults to owner because this runs from the server's command line,
+    which already implies full control. Staff normally arrive by
+    invitation instead.
+    """
+    if role not in ADMIN_ROLES:
+        raise ValueError(f"Role must be one of {', '.join(ADMIN_ROLES)}")
+
     normalized_email = email.strip().lower()  # normalize to prevent duplicates
 
     # check for invalid addresses
@@ -42,6 +52,7 @@ def create_admin(
     admin = Admin(
         email=normalized_email,
         password_hash=hash_password(password),
+        role=role,
         is_active=True,
     )
 

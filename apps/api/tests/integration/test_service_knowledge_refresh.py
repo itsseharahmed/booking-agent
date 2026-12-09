@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from optometry.api.services import get_service_embedder, router
 from optometry.core.config import get_jwt_secret_key
 from optometry.core.security import create_admin_access_token, hash_password
-from optometry.db.models.admin import Admin
+from optometry.db.models.admin import ADMIN_ROLE_OWNER, Admin
 from optometry.db.models.clinic_knowledge_chunk import ClinicKnowledgeChunk
 from optometry.db.session import get_db
 from tests.support import DeterministicEmbedder
@@ -34,6 +34,7 @@ def admin_client(test_session: Session) -> Iterator[TestClient]:
     admin = Admin(
         email=f"service-index-{uuid4().hex}@example.com",
         password_hash=hash_password("SecurePassword123!"),
+        role=ADMIN_ROLE_OWNER,
         is_active=True,
     )
     test_session.add(admin)

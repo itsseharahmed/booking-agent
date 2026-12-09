@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from optometry.auth.admin_dependencies import get_current_admin
+from optometry.auth.admin_dependencies import require_owner
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.appointment_service import AppointmentService
@@ -43,7 +43,7 @@ ServiceEmbedder = Annotated[Embedder, Depends(get_service_embedder)]
     "",
     response_model=AppointmentServiceRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
 # creates a new service.
 def create_service(
@@ -111,7 +111,7 @@ def get_service(
 @router.patch(
     "/{service_id}",
     response_model=AppointmentServiceRead,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
 # updates the service record.
 def update_service(
@@ -154,7 +154,7 @@ def update_service(
 @router.delete(
     "/{service_id}",
     status_code=204,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
 # deletes the service record.
 def delete_service(

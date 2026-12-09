@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from optometry.core.config import PROJECT_ROOT, get_jwt_secret_key, get_test_redis_url
 from optometry.core.security import create_admin_access_token, hash_password
-from optometry.db.models.admin import Admin
+from optometry.db.models.admin import ADMIN_ROLE_OWNER, Admin
 from tests.database_safety import validate_test_database_name
 
 # load local development/test settings into the test process.
@@ -93,6 +93,9 @@ def admin_auth_headers(
     admin = Admin(
         email="crud-admin@example.com",
         password_hash=hash_password("SecurePassword123!"),
+        # the existing admin tests exercise full access, which is the
+        # owner's; staff scoping has its own tests
+        role=ADMIN_ROLE_OWNER,
         is_active=True,
     )
     test_session.add(admin)

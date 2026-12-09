@@ -2,8 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from optometry.api import appointments, auth, patients
+from optometry.api.admin_account import router as admin_account_router
 from optometry.api.admin_auth import router as admin_auth_router
 from optometry.api.admin_clinic_knowledge import router as admin_clinic_knowledge_router
+from optometry.api.admin_invites import router as admin_invites_router
 from optometry.api.admin_practice_knowledge import (
     router as admin_practice_knowledge_router,
 )
@@ -26,6 +28,7 @@ def create_app() -> FastAPI:
     # nothing else configures logging, so the app's own loggers would
     # otherwise be silent below WARNING
     configure_logging()
+
     app = FastAPI(
         title="Optometry Booking Agent",
         version="0.1.0",
@@ -60,6 +63,8 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(patients.router)
     app.include_router(admin_auth_router)
+    app.include_router(admin_account_router)
+    app.include_router(admin_invites_router)
     app.include_router(llm_router)
     app.include_router(agent_confirmations_router)
     app.include_router(agent_chat_router)

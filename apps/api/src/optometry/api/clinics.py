@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from optometry.auth.admin_dependencies import get_current_admin
+from optometry.auth.admin_dependencies import require_clinic_access, require_owner
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.clinic import Clinic
@@ -34,9 +34,9 @@ RedisClient = Annotated[Redis, Depends(get_shared_redis_client)]
     "",
     response_model=ClinicRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
-# creates a new clinic.
+# creates a new clinic; owner only, since it widens the practice.
 def create_clinic(
     clinic_data: ClinicCreate, db: DatabaseSession, redis_client: RedisClient
 ) -> Clinic:
@@ -93,9 +93,10 @@ def get_clinic(clinic_id: int, db: DatabaseSession) -> Clinic:
 @router.patch(
     "/{clinic_id}/appointment-price",
     response_model=ClinicRead,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
-# updates the clinic appointment price record.
+# updates the clinic appointment price; owner only, since it is a
+# business decision rather than clinic upkeep.
 def update_clinic_appointment_price(
     clinic_id: int,
     payload: ClinicAppointmentPriceUpdate,
@@ -127,9 +128,9 @@ def update_clinic_appointment_price(
 @router.patch(
     "/{clinic_id}",
     response_model=ClinicRead,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_clinic_access)],
 )
-# updates the clinic record.
+# updates the clinic record; staff may edit the clinics they manage.
 def update_clinic(
     clinic_id: int,
     payload: ClinicUpdate,
@@ -157,9 +158,9 @@ def update_clinic(
 @router.delete(
     "/{clinic_id}",
     status_code=204,
-    dependencies=[Depends(get_current_admin)],
+    dependencies=[Depends(require_owner)],
 )
-# deletes the clinic record.
+# deletes the clinic record; owner only.
 def delete_clinic(
     clinic_id: int, db: DatabaseSession, redis_client: RedisClient
 ) -> Response:

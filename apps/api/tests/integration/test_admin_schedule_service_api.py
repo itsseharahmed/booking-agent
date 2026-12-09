@@ -13,7 +13,7 @@ from optometry.api.services import get_service_embedder
 from optometry.api.services import router as services_router
 from optometry.core.config import get_jwt_secret_key
 from optometry.core.security import create_admin_access_token, hash_password
-from optometry.db.models.admin import Admin
+from optometry.db.models.admin import ADMIN_ROLE_OWNER, Admin
 from optometry.db.models.appointment_service import AppointmentService
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.optometrist import Optometrist
@@ -41,6 +41,7 @@ def client(test_session: Session) -> Iterator[TestClient]:
     admin = Admin(
         email="schedule-service-admin@example.com",
         password_hash=hash_password("SecurePassword123!"),
+        role=ADMIN_ROLE_OWNER,
         is_active=True,
     )
     test_session.add(admin)

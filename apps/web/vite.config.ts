@@ -53,6 +53,16 @@ export default defineConfig({
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },
+      // the SPA pages are /admin/team and /admin/accept-invite, which
+      // neither of these prefixes matches
+      "/admin/invites": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
+      "/admin/me": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
     },
   },
 });

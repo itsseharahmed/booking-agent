@@ -16,7 +16,7 @@ from optometry.core.security import (
     create_admin_access_token,
     hash_password,
 )
-from optometry.db.models.admin import Admin
+from optometry.db.models.admin import ADMIN_ROLE_OWNER, Admin
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
 from optometry.main import app
@@ -78,7 +78,8 @@ def test_admin_token_can_reach_endpoint_validation(
 ) -> None:
     admin = Admin(
         email="authorization@example.com",
-        password_hash=hash_password("SecurePassword123!"),
+        password_hash=hash_password("SecurePassword123!"),        
+        role=ADMIN_ROLE_OWNER,
         is_active=True,
     )
     test_session.add(admin)

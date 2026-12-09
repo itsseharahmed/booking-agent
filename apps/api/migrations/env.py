@@ -8,6 +8,11 @@ from sqlalchemy import create_engine, pool
 from optometry.core.config import get_database_url
 from optometry.db.base import Base
 from optometry.db.models.admin import Admin  # noqa: F401
+from optometry.db.models.admin_clinic import AdminClinic  # noqa: F401
+from optometry.db.models.admin_invite import (  # noqa: F401
+    AdminInvite,
+    AdminInviteClinic,
+)
 from optometry.db.models.agent_conversation import AgentConversation  # noqa: F401
 from optometry.db.models.appointment import Appointment  # noqa: F401
 from optometry.db.models.appointment_service import AppointmentService  # noqa: F401
@@ -18,13 +23,14 @@ from optometry.db.models.clinic_knowledge_chunk import (  # noqa: F401
 )
 from optometry.db.models.optometrist import Optometrist  # noqa: F401
 from optometry.db.models.optometrist_clinic import OptometristClinic  # noqa: F401
+from optometry.db.models.password_reset_token import (  # noqa: F401
+    PasswordResetToken,
+)
 from optometry.db.models.patient import Patient  # noqa: F401
 from optometry.db.models.practice_knowledge import PracticeKnowledge  # noqa: F401
 from optometry.db.models.schema_check import SchemaCheck  # noqa: F401
 from optometry.db.models.working_schedule import WorkingSchedule  # noqa: F401
-from optometry.db.models.password_reset_token import (  # noqa: F401
-    PasswordResetToken,
-)
+
 
 # Alembic configuration loaded from alembic.ini.
 config = context.config
