@@ -1,0 +1,48 @@
+.front-desk-step {
+  margin-bottom: 28px;
+}
+
+.front-desk-results {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.front-desk-results button,
+.front-desk-chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #dfe5dc;
+  border-radius: 10px;
+  background: #ffffff;
+  text-align: left;
+}
+
+.front-desk-results button span,
+.front-desk-chosen span {
+  color: #6b7a73;
+  font-size: 13px;
+}
+
+.front-desk-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.front-desk-slots button {
+  padding: 8px 12px;
+  border: 1px solid #dfe5dc;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.front-desk-slots button.selected {
+  border-color: #1d6b4f;
+  background: #e8f3ee;
+  font-weight: 600;
+}

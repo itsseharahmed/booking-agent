@@ -60,6 +60,8 @@ def authenticate_patient(
     if (
         patient is None
         or not patient.is_active
+        # a walk-in or phone patient has a record but no password yet
+        or patient.password_hash is None
         or not verify_password(
             payload.password,
             patient.password_hash,

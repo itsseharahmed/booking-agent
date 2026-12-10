@@ -1,6 +1,6 @@
 # the signed-in administrator's own account.
 
-from typing import Annotated
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -35,6 +35,8 @@ def read_me(
     return AdminMeRead(
         id=admin.id,
         email=admin.email,
-        role=admin.role,
+        # the database only allows these two values (ck_admins_role), and
+        # pydantic checks again when the response is built
+        role=cast(Literal["owner", "staff"], admin.role),
         clinic_ids=clinic_ids,
     )

@@ -78,7 +78,7 @@ def test_admin_token_can_reach_endpoint_validation(
 ) -> None:
     admin = Admin(
         email="authorization@example.com",
-        password_hash=hash_password("SecurePassword123!"),        
+        password_hash=hash_password("SecurePassword123!"),
         role=ADMIN_ROLE_OWNER,
         is_active=True,
     )

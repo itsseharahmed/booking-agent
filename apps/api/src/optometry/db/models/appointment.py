@@ -126,3 +126,14 @@ class Appointment(Base):
         ForeignKey("patients.id", name="fk_appointments_patient_id"),
         nullable=True,
     )
+
+    # the admin who booked on the patient's behalf; null when the patient
+    # booked themselves
+    booked_by_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "admins.id",
+            name="fk_appointments_booked_by_admin_id",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+    )

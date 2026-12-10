@@ -77,13 +77,55 @@ def test_patient_can_be_deactivated(
     assert stored.is_active is False
 
 
-# checks that patient password hash required works as expected.
-def test_patient_password_hash_required(
+# a phone or walk-in patient has a record but no password yet.
+def test_patient_may_have_no_password(
     test_session: Session,
 ) -> None:
     patient = make_patient()
-    patient.password_hash = None  # type: ignore[assignment]
+    patient.password_hash = None
+
+    test_session.add(patient)
+    test_session.flush()
+
+    assert patient.id is not None
+
+
+# signing in is by email, so a password without one is refused.
+def test_patient_password_requires_email(
+    test_session: Session,
+) -> None:
+    patient = make_patient()
+    patient.email = None
+    patient.phone = "4165550100"
 
     with pytest.raises(IntegrityError), test_session.begin_nested():
         test_session.add(patient)
         test_session.flush()
+
+
+# every patient needs an email or a phone so the clinic can reach them.
+def test_patient_requires_email_or_phone(
+    test_session: Session,
+) -> None:
+    patient = make_patient()
+    patient.email = None
+    patient.password_hash = None
+
+    with pytest.raises(IntegrityError), test_session.begin_nested():
+        test_session.add(patient)
+        test_session.flush()
+
+
+# a phone alone is enough for a patient with no login.
+def test_patient_with_phone_only(
+    test_session: Session,
+) -> None:
+    patient = make_patient()
+    patient.email = None
+    patient.password_hash = None
+    patient.phone = "4165550100"
+
+    test_session.add(patient)
+    test_session.flush()
+
+    assert patient.id is not None

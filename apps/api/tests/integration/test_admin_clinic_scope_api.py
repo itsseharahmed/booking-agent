@@ -227,6 +227,7 @@ def test_staff_cannot_change_price_even_at_own_clinic(client, staff, own) -> Non
 
     assert response.status_code == 403
 
+
 def test_staff_cannot_close_own_clinic(client, staff, own) -> None:
     response = client.patch(
         f"/clinics/{own.id}",
@@ -272,6 +273,7 @@ def test_owner_closes_and_reopens_a_clinic(client, owner, own) -> None:
     assert closed.status_code == 200
     assert closed.json()["is_active"] is False
     assert reopened.json()["is_active"] is True
+
 
 def test_owner_edits_any_clinic(client, owner, other) -> None:
     response = client.patch(

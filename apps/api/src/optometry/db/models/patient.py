@@ -3,7 +3,16 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Index, Integer, String, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Index,
+    Integer,
+    String,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from optometry.db.base import Base
@@ -19,6 +28,19 @@ class Patient(Base):
             text("lower(email)"),
             unique=True,
         ),
+        # the front desk must be able to reach every patient somehow
+        CheckConstraint(
+            "email IS NOT NULL OR phone IS NOT NULL",
+            name="ck_patients_contact_required",
+        ),
+        # signing in is by email, so a password without one is unusable
+        CheckConstraint(
+            "password_hash IS NULL OR email IS NOT NULL",
+            name="ck_patients_login_needs_email",
+        ),
+        # family members often share a number, so this is a lookup index,
+        # not a unique one
+        Index("ix_patients_phone", "phone"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -33,14 +55,23 @@ class Patient(Base):
         nullable=False,
     )
 
-    email: Mapped[str] = mapped_column(
+    # null for a patient booked by phone who gave no email
+    email: Mapped[str | None] = mapped_column(
         String(254),
-        nullable=False,
+        nullable=True,
     )
 
-    password_hash: Mapped[str] = mapped_column(
+    # null until the patient sets a password: walk-in and phone patients
+    # have a record but no login
+    password_hash: Mapped[str | None] = mapped_column(
         String(255),
-        nullable=False,
+        nullable=True,
+    )
+
+    # ten digits, no punctuation; see patients.phone.normalize_phone
+    phone: Mapped[str | None] = mapped_column(
+        String(20),
+        nullable=True,
     )
 
     is_active: Mapped[bool] = mapped_column(

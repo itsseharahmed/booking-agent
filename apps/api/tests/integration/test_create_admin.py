@@ -86,7 +86,6 @@ def test_create_admin_does_not_store_plaintext_password(
     assert stored.password_hash != "SecurePassword123!"
 
 
-
 # the command-line tool is the bootstrap path, so it makes owners.
 def test_create_admin_defaults_to_owner(
     test_session: Session,

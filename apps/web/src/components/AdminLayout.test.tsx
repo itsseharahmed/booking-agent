@@ -69,10 +69,19 @@ describe("Admin layout", () => {
 
   it("keeps owner-only links hidden if the profile cannot load", async () => {
     mockAdminFetch.mockRejectedValue(new Error("offline"));
+    // the failure is reported on purpose; captured here so the test output
+    // stays clean and the warning is checked rather than just printed
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     renderLayout();
 
     expect(await screen.findByText("Clinics page")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Team" })).not.toBeInTheDocument();
+    expect(warn).toHaveBeenCalledWith(
+      "Could not load the admin profile",
+      expect.any(Error),
+    );
+
+    warn.mockRestore();
   });
 });

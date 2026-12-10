@@ -53,7 +53,6 @@ def admin_password_reset(*, to: str, raw_token: str) -> EmailMessage:
     )
 
 
-
 # builds the email inviting a new staff administrator
 def admin_invitation(*, to: str, raw_token: str, invited_by: str) -> EmailMessage:
     link = f"{get_app_base_url()}{ADMIN_INVITE_PATH}?token={raw_token}"

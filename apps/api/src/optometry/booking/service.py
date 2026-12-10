@@ -26,6 +26,7 @@ def create_appointment(
     patient_id: int,
     now: datetime,
     expected_price: Decimal | None = None,
+    booked_by_admin_id: int | None = None,
 ) -> Appointment:
     # timezone-aware input is required so comparisons and scheduling stay consistent.
     if payload.start_at.tzinfo is None or payload.start_at.utcoffset() is None:
@@ -121,6 +122,7 @@ def create_appointment(
         status="booked",
         appointment_price=price,
         patient_id=patient_id,
+        booked_by_admin_id=booked_by_admin_id,
     )
 
     # save the new appointment inside a nested transaction to prevent partial writes on conflict.

@@ -119,4 +119,3 @@ def require_clinic_access(
     ensure_clinic_access(db, admin, clinic_id)
 
     return admin
-

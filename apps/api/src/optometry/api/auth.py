@@ -258,7 +258,9 @@ def request_password_reset(
     email = str(payload.email).strip().lower()
     patient = db.scalar(select(Patient).where(func.lower(Patient.email) == email))
 
-    if patient is None or not patient.is_active:
+    # the email check never fails after an email match; it is here so the
+    # type checker knows patient.email is a string below
+    if patient is None or not patient.is_active or patient.email is None:
         # the response stays 202 so callers cannot probe for accounts, but
         # the server log is trusted and should say what happened; the
         # address is left out because it may belong to nobody

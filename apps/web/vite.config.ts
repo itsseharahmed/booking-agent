@@ -63,6 +63,19 @@ export default defineConfig({
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },
+      // the front desk page is /admin/front-desk, which none of these match
+      "/admin/patients": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
+      "/admin/appointments": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
+      "/availability": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
     },
   },
 });
