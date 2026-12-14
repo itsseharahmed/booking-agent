@@ -206,18 +206,19 @@ def cancel_appointment(
     db: Session,
     appointment_id: int,
     *,
-    patient_id: int,
+    # required, so every caller says whose appointment this must be: a
+    # patient passes their own id; staff pass None after checking clinic
+    # access themselves
+    patient_id: int | None,
     now: datetime,
 ) -> Appointment:
+    query = select(Appointment).where(Appointment.id == appointment_id)
+
+    if patient_id is not None:
+        query = query.where(Appointment.patient_id == patient_id)
+
     # lock the row while checking status so two cancellations cannot race each other.
-    appointment = db.scalar(
-        select(Appointment)
-        .where(
-            Appointment.id == appointment_id,
-            Appointment.patient_id == patient_id,
-        )
-        .with_for_update()
-    )
+    appointment = db.scalar(query.with_for_update())
 
     # no matching appointment means this patient cannot cancel it.
     if appointment is None:

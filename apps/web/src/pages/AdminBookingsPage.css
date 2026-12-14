@@ -1,0 +1,78 @@
+.day-sheet-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.day-sheet-controls label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.day-sheet-controls .day-sheet-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.day-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.day-sheet-table th,
+.day-sheet-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #e7ebe4;
+  text-align: left;
+  vertical-align: top;
+}
+
+.day-sheet-table th {
+  color: #6b7a73;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.day-sheet-table tr.is-cancelled td {
+  color: #9aa69f;
+  text-decoration: line-through;
+}
+
+/* the action cell explains itself, so it is never struck through */
+.day-sheet-table tr.is-cancelled td.day-sheet-actions {
+  text-decoration: none;
+}
+
+.day-sheet-print-title {
+  display: none;
+}
+
+/* printing this page gives the front sheet: the list and nothing else */
+@media print {
+  body:has(.day-sheet) .site-sidebar,
+  body:has(.day-sheet) .site-topbar,
+  .day-sheet .admin-header,
+  .day-sheet .day-sheet-controls,
+  .day-sheet .day-sheet-actions,
+  .day-sheet [role="status"],
+  .day-sheet [role="alert"] {
+    display: none !important;
+  }
+
+  .day-sheet-print-title {
+    display: block;
+    margin-bottom: 12px;
+  }
+
+  .day-sheet-table {
+    font-size: 12px;
+  }
+}

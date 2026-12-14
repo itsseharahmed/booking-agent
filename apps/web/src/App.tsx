@@ -22,6 +22,7 @@ const AdminLayout = lazy(() => import("./components/AdminLayout"));
 const AdminLoginPage = lazy(() => import("./pages/AdminLoginPage"));
 const AdminClinicsPage = lazy(() => import("./pages/AdminClinicsPage"));
 const AdminFrontDeskPage = lazy(() => import("./pages/AdminFrontDeskPage"));
+const AdminBookingsPage = lazy(() => import("./pages/AdminBookingsPage"));
 const AcceptInvitePage = lazy(() => import("./pages/AcceptInvitePage"));
 const AdminTeamPage = lazy(() => import("./pages/AdminTeamPage"));
 const AdminKnowledgePage = lazy(() => import("./pages/AdminKnowledgePage"));
@@ -92,9 +93,11 @@ export default function App() {
                     element={<Navigate to="/admin/locations" replace />}
                   />
                   <Route
-                    path="/admin/front-desk"
-                    element={<AdminFrontDeskPage />}
-                  />
+                  path="/admin/front-desk"
+                  element={<AdminFrontDeskPage />}
+                />
+                {/* not /admin/appointments: the dev proxy sends that to the API */}
+                <Route path="/admin/bookings" element={<AdminBookingsPage />} />
                   <Route path="/admin/locations" element={<AdminClinicsPage />} />
                   <Route
                     path="/admin/optometrists"

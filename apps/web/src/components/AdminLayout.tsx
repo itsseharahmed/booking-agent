@@ -16,6 +16,7 @@ type NavigationItem = {
 const navigation: NavigationItem[] = [
   // first, because booking callers is what the front desk does most
   { label: "Front desk", path: "/admin/front-desk" },
+  { label: "Appointments", path: "/admin/bookings" },
   { label: "Practice information", path: "/admin/practice", ownerOnly: true },
   { label: "Clinics", path: "/admin/locations" },
   { label: "Services", path: "/admin/services", ownerOnly: true },
