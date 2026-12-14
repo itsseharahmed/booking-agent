@@ -72,6 +72,11 @@ export default defineConfig({
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },
+      // the activity page is /admin/activity, which this never matches
+      "/admin/audit": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
       "/availability": {
         target: "http://127.0.0.1:8000",
         changeOrigin: true,

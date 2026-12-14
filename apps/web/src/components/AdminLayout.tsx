@@ -24,6 +24,7 @@ const navigation: NavigationItem[] = [
   { label: "Schedules", path: "/admin/schedules" },
   { label: "Clinic information", path: "/admin/knowledge" },
   { label: "Team", path: "/admin/team", ownerOnly: true },
+  { label: "Activity", path: "/admin/activity", ownerOnly: true },
   // every admin, staff included, manages their own password
   { label: "My account", path: "/admin/account" },
 ];

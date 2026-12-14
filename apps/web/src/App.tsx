@@ -26,6 +26,7 @@ const AdminFrontDeskPage = lazy(() => import("./pages/AdminFrontDeskPage"));
 const AdminBookingsPage = lazy(() => import("./pages/AdminBookingsPage"));
 const AcceptInvitePage = lazy(() => import("./pages/AcceptInvitePage"));
 const AdminTeamPage = lazy(() => import("./pages/AdminTeamPage"));
+const AdminActivityPage = lazy(() => import("./pages/AdminActivityPage"));
 const AdminAccountPage = lazy(() => import("./pages/AdminAccountPage"));
 const AdminKnowledgePage = lazy(() => import("./pages/AdminKnowledgePage"));
 const AdminOptometristsPage = lazy(() => import("./pages/AdminOptometristsPage"));
@@ -126,6 +127,11 @@ export default function App() {
                       element={<AdminServicesPage />}
                     />
                     <Route path="/admin/team" element={<AdminTeamPage />} />
+                    {/* not /admin/audit: the dev proxy sends that to the API */}
+                    <Route
+                      path="/admin/activity"
+                      element={<AdminActivityPage />}
+                    />
                   </Route>
                 </Route>
               </Route>

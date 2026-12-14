@@ -4,8 +4,10 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from optometry.audit.service import admin_actor, record_event
 from optometry.auth.admin_dependencies import require_owner
 from optometry.auth.admin_invites import (
     InviteConflictError,
@@ -18,6 +20,8 @@ from optometry.auth.admin_invites import (
     revoke_invite,
 )
 from optometry.db.models.admin import Admin
+from optometry.db.models.admin_invite import AdminInvite
+from optometry.db.models.clinic import Clinic
 from optometry.db.session import get_db
 from optometry.notifications.email import (
     EmailDeliveryError,
@@ -40,6 +44,15 @@ router = APIRouter(prefix="/admin/invites", tags=["admin-invites"])
 
 # database session dependency used by this module.
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+# "HavenView Optics, Lawrence Optical", for audit summaries
+def _clinic_names(db: Session, clinic_ids: list[int]) -> str:
+    names = db.scalars(
+        select(Clinic.name).where(Clinic.id.in_(clinic_ids)).order_by(Clinic.name)
+    )
+
+    return ", ".join(names) or "no clinics"
 
 
 @router.post(
@@ -79,6 +92,19 @@ def create_invite(
         expires_at=invite.expires_at,
         created_at=invite.created_at,
     )
+
+    record_event(
+        db,
+        actor=admin_actor(owner),
+        action="invite.created",
+        entity_type="invite",
+        entity_id=invite.id,
+        summary=(
+            f"Invited {created.email} to manage {_clinic_names(db, created.clinic_ids)}"
+        ),
+        details={"email": created.email, "clinic_ids": created.clinic_ids},
+    )
+
     db.commit()
 
     # the invitation stands even if the email fails, so the owner is
@@ -123,12 +149,29 @@ def get_pending_invites(db: DbSession) -> list[AdminInviteRead]:
 @router.delete(
     "/{invite_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_owner)],
 )
 # withdraws a pending invitation so its link stops working.
-def delete_invite(invite_id: int, db: DbSession) -> Response:
+def delete_invite(
+    invite_id: int,
+    db: DbSession,
+    owner: Annotated[Admin, Depends(require_owner)],
+) -> Response:
     if not revoke_invite(db, invite_id):
         raise HTTPException(status_code=404, detail="Invitation not found")
+
+    # revoke_invite just loaded it, so this is answered from the session
+    invite = db.get(AdminInvite, invite_id)
+    email = invite.email if invite is not None else f"invite #{invite_id}"
+
+    record_event(
+        db,
+        actor=admin_actor(owner),
+        action="invite.revoked",
+        entity_type="invite",
+        entity_id=invite_id,
+        summary=f"Withdrew the invitation for {email}",
+        details={"email": email},
+    )
 
     db.commit()
 
@@ -152,6 +195,17 @@ def accept(payload: AdminInviteAccept, db: DbSession) -> Response:
     except InviteConflictError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    # the new admin is the actor: nobody else was signed in
+    record_event(
+        db,
+        actor=admin_actor(admin),
+        action="invite.accepted",
+        entity_type="admin",
+        entity_id=admin.id,
+        summary=f"{admin.email} accepted their invitation and joined as staff",
+        details={"email": admin.email},
+    )
 
     db.commit()
     logger.info("Invitation accepted; created staff admin %s", admin.id)

@@ -16,6 +16,7 @@ from optometry.db.models.admin_invite import (  # noqa: F401
 from optometry.db.models.agent_conversation import AgentConversation  # noqa: F401
 from optometry.db.models.appointment import Appointment  # noqa: F401
 from optometry.db.models.appointment_service import AppointmentService  # noqa: F401
+from optometry.db.models.audit_event import AuditEvent  # noqa: F401
 from optometry.db.models.clinic import Clinic  # noqa: F401
 from optometry.db.models.clinic_knowledge import ClinicKnowledge  # noqa: F401
 from optometry.db.models.clinic_knowledge_chunk import (  # noqa: F401

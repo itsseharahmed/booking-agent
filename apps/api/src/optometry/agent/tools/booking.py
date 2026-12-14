@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from optometry.agent.tools.confirmation import BookingDetails, consume_confirmation
 from optometry.agent.tools.naming import booking_names, local_time
+from optometry.audit.service import CHANNEL_ASSISTANT
 from optometry.availability.service import get_availability
 from optometry.booking.service import create_appointment
 from optometry.cache.availability_cache import invalidate_availability
@@ -48,6 +49,7 @@ def fetch_book_appointment(
             patient_id=patient_id,
             now=now,
             expected_price=expected_price,
+            channel=CHANNEL_ASSISTANT,
         )
     except HTTPException as exc:
         return {"error": str(exc.detail), "status_code": exc.status_code}

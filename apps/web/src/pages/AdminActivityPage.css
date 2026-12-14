@@ -1,0 +1,59 @@
+.activity-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.activity-controls label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.activity-controls select {
+  padding: 9px 10px;
+  border: 1px solid #dfe5dc;
+  border-radius: 10px;
+  font: inherit;
+}
+
+.activity-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-list li {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e7ebe4;
+  font-size: 14px;
+}
+
+.activity-list time {
+  color: #6b7a73;
+  font-size: 13px;
+}
+
+.activity-list .activity-who {
+  display: block;
+  margin-top: 3px;
+  color: #6b7a73;
+  font-size: 13px;
+}
+
+.activity-more {
+  margin-top: 16px;
+}
+
+@media (max-width: 640px) {
+  .activity-list li {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

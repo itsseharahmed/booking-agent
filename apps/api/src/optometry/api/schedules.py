@@ -8,6 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from optometry.audit.service import (
+    admin_actor,
+    describe_shift,
+    field_changes,
+    record_event,
+    shift_fields,
+)
 from optometry.auth.admin_dependencies import ensure_clinic_access, get_current_admin
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
@@ -62,8 +69,10 @@ def create_schedule(
 
     db.add(schedule)
 
+    # flush, not commit: the conflict checks run here, and the shift needs
+    # its id before the audit record is written in the same transaction
     try:
-        db.commit()
+        db.flush()
 
     except IntegrityError as exc:
         db.rollback()
@@ -71,6 +80,19 @@ def create_schedule(
             status_code=409,
             detail="Schedule conflicts with an existing shift",
         ) from exc
+
+    record_event(
+        db,
+        actor=admin_actor(admin),
+        action="schedule.created",
+        entity_type="schedule",
+        entity_id=schedule.id,
+        clinic_id=schedule.clinic_id,
+        summary=f"Added a shift: {describe_shift(db, schedule)}",
+        details=shift_fields(schedule),
+    )
+
+    db.commit()
     # invalidate availability for the doctor's schedules
     invalidate_admin_availability(
         redis_client,
@@ -163,11 +185,17 @@ def update_schedule(
                 detail="Optometrist is not assigned to this clinic",
             )
 
+    # read before the change, so the record can say what it was
+    before = shift_fields(schedule)
+    before_text = describe_shift(db, schedule)
+
     for field_name, value in changes.items():
         setattr(schedule, field_name, value)
 
+    # flush, not commit: the conflict checks run here, before anything
+    # is recorded
     try:
-        db.commit()
+        db.flush()
 
     except IntegrityError as exc:
         db.rollback()
@@ -175,6 +203,27 @@ def update_schedule(
             status_code=409,
             detail="Schedule conflicts with an existing shift",
         ) from exc
+
+    changed = field_changes(before, shift_fields(schedule))
+
+    # saving a shift unchanged is not worth a record
+    if changed:
+        record_event(
+            db,
+            actor=admin_actor(admin),
+            action="schedule.updated",
+            entity_type="schedule",
+            entity_id=schedule.id,
+            # where the shift is now; a move between clinics keeps the
+            # old clinic in details
+            clinic_id=schedule.clinic_id,
+            summary=(
+                f"Changed a shift: {before_text} → {describe_shift(db, schedule)}"
+            ),
+            details={"changes": changed},
+        )
+
+    db.commit()
     # invalidate availability for the doctor's schedules
     invalidate_admin_availability(
         redis_client,
@@ -204,6 +253,18 @@ def delete_schedule(
         )
 
     ensure_clinic_access(db, admin, schedule.clinic_id)
+
+    # recorded before the delete, while the shift can still be described
+    record_event(
+        db,
+        actor=admin_actor(admin),
+        action="schedule.deleted",
+        entity_type="schedule",
+        entity_id=schedule.id,
+        clinic_id=schedule.clinic_id,
+        summary=f"Removed a shift: {describe_shift(db, schedule)}",
+        details=shift_fields(schedule),
+    )
 
     db.delete(schedule)
     db.commit()

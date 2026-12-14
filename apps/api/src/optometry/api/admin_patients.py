@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
+from optometry.audit.service import admin_actor, patient_name, record_event
 from optometry.auth.admin_dependencies import get_current_admin
 from optometry.db.models.admin import Admin
 from optometry.db.models.patient import Patient
@@ -125,6 +126,19 @@ def create_walk_in_patient(
         is_active=True,
     )
     db.add(patient)
+    # the id is needed for the audit record, saved in the same commit
+    db.flush()
+
+    record_event(
+        db,
+        actor=admin_actor(admin),
+        action="patient.created",
+        entity_type="patient",
+        entity_id=patient.id,
+        summary=f"Added patient {patient_name(patient)}",
+        details={"has_email": email is not None, "has_phone": bool(payload.phone)},
+    )
+
     db.commit()
     db.refresh(patient)
 

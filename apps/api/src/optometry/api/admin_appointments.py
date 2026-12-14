@@ -186,6 +186,7 @@ def cancel_staff_booking(
         appointment_id,
         patient_id=None,
         now=datetime.now(UTC),
+        cancelled_by_admin_id=admin.id,
     )
 
     # the slot is free again for everyone

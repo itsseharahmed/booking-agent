@@ -69,6 +69,7 @@ def test_fetch_cancel_appointment() -> None:
         42,
         patient_id=7,
         now=now,
+        channel="assistant",
     )
 
     mock_invalidate.assert_called_once_with(

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from optometry.audit.service import admin_actor, optometrist_name, record_event
 from optometry.auth.admin_dependencies import (
     ensure_clinic_access,
     get_current_admin,
@@ -226,7 +227,6 @@ def unassign_optometrist_from_clinic(
 @router.patch(
     "/{optometrist_id}",
     response_model=OptometristRead,
-    dependencies=[Depends(require_owner)],
 )
 # updates the optometrist record.
 def update_optometrist(
@@ -234,23 +234,34 @@ def update_optometrist(
     payload: OptometristUpdate,
     db: DbSession,
     redis_client: RedisClient,
+    owner: Annotated[Admin, Depends(require_owner)],
 ) -> Optometrist:
     optometrist = db.get(Optometrist, optometrist_id)
 
     if optometrist is None:
         raise HTTPException(status_code=404, detail="Optometrist not found")
 
+    was_active = optometrist.is_active
+
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(optometrist, field, value)
 
+    # only turning an optometrist on or off is recorded: it opens or
+    # removes every one of their slots at once
+    if optometrist.is_active != was_active:
+        state = "activated" if optometrist.is_active else "deactivated"
+
+        record_event(
+            db,
+            actor=admin_actor(owner),
+            action=f"optometrist.{state}",
+            entity_type="optometrist",
+            entity_id=optometrist.id,
+            summary=f"{state.capitalize()} {optometrist_name(optometrist)}",
+            details={"is_active": optometrist.is_active},
+        )
+
     db.commit()
-    # invalidate availability for the affected optometrist
-    invalidate_admin_availability(
-        redis_client,
-        optometrist_id=optometrist_id,
-    )
-    db.refresh(optometrist)
-    return optometrist
 
 
 @router.delete(

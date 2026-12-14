@@ -9,7 +9,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from optometry.availability.service import get_availability
+from optometry.audit.service import (
+    CHANNEL_FRONT_DESK,
+    CHANNEL_ONLINE,
+    actor_from_ids,
+    record_appointment_booked,
+    record_appointment_cancelled,
+)
+from optometry.availability.service import get_availability 
 from optometry.core.appointments import APPOINTMENT_DURATION_MINUTES
 from optometry.db.models.appointment import Appointment
 from optometry.db.models.clinic import Clinic
@@ -27,6 +34,9 @@ def create_appointment(
     now: datetime,
     expected_price: Decimal | None = None,
     booked_by_admin_id: int | None = None,
+    # how a patient booked: online or through the assistant; a booking
+    # made by an admin is always the front desk
+    channel: str = CHANNEL_ONLINE,
 ) -> Appointment:
     # timezone-aware input is required so comparisons and scheduling stay consistent.
     if payload.start_at.tzinfo is None or payload.start_at.utcoffset() is None:
@@ -136,6 +146,19 @@ def create_appointment(
             detail="Appointment slot is already booked or conflicts with another booking",
         ) from exc
 
+    # recorded in the same transaction, so a booking never exists
+    # without its record
+    record_appointment_booked(
+        db,
+        appointment,
+        actor=actor_from_ids(
+            db,
+            admin_id=booked_by_admin_id,
+            patient_id=patient_id,
+        ),
+        channel=CHANNEL_FRONT_DESK if booked_by_admin_id is not None else channel,
+    )
+
     # commit the transaction and reload the final saved record.
     db.commit()
     db.refresh(appointment)
@@ -211,7 +234,14 @@ def cancel_appointment(
     # access themselves
     patient_id: int | None,
     now: datetime,
+    # the admin cancelling, when staff cancel; recorded in the audit log
+    cancelled_by_admin_id: int | None = None,
+    channel: str = CHANNEL_ONLINE,
 ) -> Appointment:
+    # every cancellation must say who made it, or the audit log cannot
+    if patient_id is None and cancelled_by_admin_id is None:
+        raise ValueError("A staff cancellation needs cancelled_by_admin_id")
+
     query = select(Appointment).where(Appointment.id == appointment_id)
 
     if patient_id is not None:
@@ -244,6 +274,17 @@ def cancel_appointment(
     # update the state to cancelled and record when the cancellation happened.
     appointment.status = "cancelled"
     appointment.cancelled_at = now
+
+    record_appointment_cancelled(
+        db,
+        appointment,
+        actor=actor_from_ids(
+            db,
+            admin_id=cancelled_by_admin_id,
+            patient_id=patient_id,
+        ),
+        channel=(CHANNEL_FRONT_DESK if cancelled_by_admin_id is not None else channel),
+    )
 
     db.commit()
     db.refresh(appointment)
