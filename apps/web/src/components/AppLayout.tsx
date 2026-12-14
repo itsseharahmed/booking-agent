@@ -8,6 +8,7 @@ const navigation = [
   { label: "Book appointment", path: "/assistant" },
   { label: "My appointments", path: "/appointments" },
   { label: "Clinics", path: "/clinics" },
+  { label: "Account", path: "/account" },
 ];
 
 export default function AppLayout() {

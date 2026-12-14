@@ -15,6 +15,7 @@ import AdminProtectedRoute from "./auth/AdminProtectedRoute";
 import OwnerOnlyRoute from "./auth/OwnerOnlyRoute";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import AccountPage from "./pages/AccountPages";
 
 // admin pages load on first visit, so patients never download them; this
 // also keeps the main bundle under Vite's 500 kB warning
@@ -25,6 +26,7 @@ const AdminFrontDeskPage = lazy(() => import("./pages/AdminFrontDeskPage"));
 const AdminBookingsPage = lazy(() => import("./pages/AdminBookingsPage"));
 const AcceptInvitePage = lazy(() => import("./pages/AcceptInvitePage"));
 const AdminTeamPage = lazy(() => import("./pages/AdminTeamPage"));
+const AdminAccountPage = lazy(() => import("./pages/AdminAccountPage"));
 const AdminKnowledgePage = lazy(() => import("./pages/AdminKnowledgePage"));
 const AdminOptometristsPage = lazy(() => import("./pages/AdminOptometristsPage"));
 const AdminPracticePage = lazy(() => import("./pages/AdminPracticePage"));
@@ -98,6 +100,7 @@ export default function App() {
                 />
                 {/* not /admin/appointments: the dev proxy sends that to the API */}
                 <Route path="/admin/bookings" element={<AdminBookingsPage />} />
+                <Route path="/admin/account" element={<AdminAccountPage />} />
                   <Route path="/admin/locations" element={<AdminClinicsPage />} />
                   <Route
                     path="/admin/optometrists"
@@ -133,6 +136,7 @@ export default function App() {
                   <Route path="assistant" element={<AssistantPage />} />
                   <Route path="appointments" element={<AppointmentsPage />} />
                   <Route path="clinics" element={<ClinicsPage />} />
+                  <Route path="account" element={<AccountPage />} />
                 </Route>
               </Route>
 

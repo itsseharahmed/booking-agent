@@ -61,3 +61,14 @@ class PasswordResetConfirm(BaseModel):
     # before any database work happens
     token: str = Field(min_length=20, max_length=256)
     password: str = Field(min_length=12, max_length=128)
+
+
+
+# handles a signed-in account holder changing their own password.
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # no length rules beyond a sane cap: whatever the account was given
+    # before these rules existed must still be accepted here
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)

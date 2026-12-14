@@ -9,7 +9,9 @@ from redis import Redis
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from optometry.auth.admin_dependencies import get_current_admin
 from optometry.auth.admin_service import authenticate_admin
+from optometry.auth.password_change import PasswordChangeError, change_password
 from optometry.auth.password_reset import (
     ResetTokenError,
     issue_admin_reset_token,
@@ -43,6 +45,7 @@ from optometry.notifications.email import (
 from optometry.notifications.messages import admin_password_reset
 from optometry.schemas.admin import AdminLogin
 from optometry.schemas.auth import (
+    PasswordChange,
     PasswordResetConfirm,
     PasswordResetRequest,
     TokenRead,
@@ -268,6 +271,52 @@ def confirm_admin_password_reset(
 
     clear_refresh_cookie(
         response,
+        name=ADMIN_REFRESH_COOKIE,
+        path=ADMIN_REFRESH_PATH,
+    )
+
+    return response
+
+
+
+@router.post(
+    "/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    # shares the login limit: a wrong current password is a login guess
+    dependencies=[Depends(enforce_admin_login_rate_limit)],
+)
+# changes a signed-in admin's password and signs out their other devices.
+def change_admin_password(
+    payload: PasswordChange,
+    db: DbSession,
+    admin: Annotated[Admin, Depends(get_current_admin)],
+) -> Response:
+    try:
+        change_password(
+            admin,
+            current_password=payload.current_password,
+            new_password=payload.new_password,
+        )
+    except PasswordChangeError as exc:
+        # nothing has been written when this is raised, so there is
+        # nothing to roll back
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    db.commit()
+    logger.info("Admin %s changed their password", admin.id)
+
+    # the version bump retired this device's cookie too; replace it so
+    # changing the password does not sign the admin out here
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    set_refresh_cookie(
+        response,
+        create_refresh_token(
+            subject_id=admin.id,
+            token_version=admin.token_version,
+            secret_key=get_jwt_secret_key(),
+            role=ADMIN_ROLE,
+        ),
         name=ADMIN_REFRESH_COOKIE,
         path=ADMIN_REFRESH_PATH,
     )

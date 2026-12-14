@@ -17,6 +17,8 @@ from redis import Redis
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from optometry.auth.dependencies import get_current_patient
+from optometry.auth.password_change import PasswordChangeError, change_password
 from optometry.auth.password_reset import (
     ResetTokenError,
     issue_patient_reset_token,
@@ -51,6 +53,7 @@ from optometry.notifications.email import (
 )
 from optometry.notifications.messages import patient_password_reset
 from optometry.schemas.auth import (
+    PasswordChange,
     PasswordResetConfirm,
     PasswordResetRequest,
     PatientLogin,
@@ -310,6 +313,51 @@ def confirm_password_reset(
 
     clear_refresh_cookie(
         response,
+        name=PATIENT_REFRESH_COOKIE,
+        path=PATIENT_REFRESH_PATH,
+    )
+
+    return response
+
+
+
+@router.post(
+    "/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    # shares the login limit: a wrong current password is a login guess
+    dependencies=[Depends(enforce_login_rate_limit)],
+)
+# changes a signed-in patient's password and signs out their other devices.
+def change_patient_password(
+    payload: PasswordChange,
+    db: DbSession,
+    patient: Annotated[Patient, Depends(get_current_patient)],
+) -> Response:
+    try:
+        change_password(
+            patient,
+            current_password=payload.current_password,
+            new_password=payload.new_password,
+        )
+    except PasswordChangeError as exc:
+        # nothing has been written when this is raised, so there is
+        # nothing to roll back
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    db.commit()
+    logger.info("Patient %s changed their password", patient.id)
+
+    # the version bump retired this device's cookie too; replace it so
+    # changing the password does not sign the patient out here
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    set_refresh_cookie(
+        response,
+        create_refresh_token(
+            subject_id=patient.id,
+            token_version=patient.token_version,
+            secret_key=get_jwt_secret_key(),
+        ),
         name=PATIENT_REFRESH_COOKIE,
         path=PATIENT_REFRESH_PATH,
     )
