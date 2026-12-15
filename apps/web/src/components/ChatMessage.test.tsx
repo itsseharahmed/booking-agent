@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import ChatMessage from "./ChatMessage";
@@ -59,5 +60,39 @@ describe("ChatMessage", () => {
     );
 
     expect(container.querySelector("script")).toBeNull();
+  });
+
+  it("opens a page of the app in place", () => {
+    render(
+      <MemoryRouter>
+        <ChatMessage
+          role="assistant"
+          content="You can cancel it on the [My appointments](/appointments) page."
+        />
+      </MemoryRouter>,
+    );
+
+    const link = screen.getByRole("link", { name: "My appointments" });
+
+    expect(link).toHaveAttribute("href", "/appointments");
+    expect(link).not.toHaveAttribute("target");
+  });
+
+  it("opens another site in a new tab", () => {
+    render(
+      <MemoryRouter>
+        <ChatMessage
+          role="assistant"
+          content="See [the map](https://maps.example.com) or [this](//evil.example)."
+        />
+      </MemoryRouter>,
+    );
+
+    for (const name of ["the map", "this"]) {
+      const link = screen.getByRole("link", { name });
+
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
   });
 });

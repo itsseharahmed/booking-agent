@@ -8,17 +8,16 @@ from optometry.agent.tools.clinic_knowledge import get_clinic_knowledge
 from optometry.agent.tools.clinics import list_active_clinics
 from optometry.agent.tools.knowledge_search import search_clinic_knowledge
 from optometry.agent.tools.optometrists import list_active_optometrists
-from optometry.agent.tools.planning import (
-    propose_booking,
-    propose_cancellation,
-)
+from optometry.agent.tools.planning import propose_booking
 from optometry.agent.tools.services import (
     describe_service,
     list_active_services,
 )
 
 
-# registers read-only tools available to the agent
+# registers read-only tools available to the agent. Cancelling is not
+# among them: patients cancel on the My appointments page, where they can
+# see the appointment, and the assistant points them there.
 def get_read_only_tools() -> list[BaseTool]:
     return [
         list_active_clinics,
@@ -27,7 +26,6 @@ def get_read_only_tools() -> list[BaseTool]:
         find_available_appointments,
         check_appointment_availability,
         propose_booking,
-        propose_cancellation,
         get_clinic_knowledge,
         search_clinic_knowledge,
         describe_service,

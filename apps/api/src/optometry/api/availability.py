@@ -1,5 +1,6 @@
 """Read-only appointment availability API."""
 
+import logging
 from datetime import UTC, date, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -22,8 +23,13 @@ from optometry.cache.availability_cache import (
     get_cached_availability,
     get_scope_version,
 )
+from optometry.cache.rate_limit import (
+    RateLimitUnavailableError,
+    consume_rate_limit,
+)
 from optometry.cache.redis_client import get_shared_redis_client
 from optometry.core.appointments import APPOINTMENT_DURATION_MINUTES
+from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
 from optometry.schemas.availability import (
     AvailabilityRead,
@@ -32,6 +38,14 @@ from optometry.schemas.availability import (
 )
 
 router = APIRouter(prefix="/availability", tags=["Availability"])
+logger = logging.getLogger(__name__)
+
+# each search runs up to two weeks of checks at every clinic, so one
+# patient is held to a few a minute; paging through weeks stays well
+# under it
+SEARCH_RATE_SCOPE = "availability-search"
+SEARCH_RATE_LIMIT = 30
+SEARCH_RATE_WINDOW_SECONDS = 60
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -46,13 +60,40 @@ RedisClient = Annotated[Redis, Depends(get_redis_client)]
 TORONTO = ZoneInfo("America/Toronto")
 
 
+# holds one patient to SEARCH_RATE_LIMIT searches a window. If Redis is
+# down the search is allowed: the booking page is how patients book when
+# the assistant is unavailable, so it must not fail along with Redis.
+def enforce_search_rate_limit(
+    patient: Annotated[Patient, Depends(get_current_patient)],
+    client: RedisClient,
+) -> None:
+    try:
+        allowed, retry_after = consume_rate_limit(
+            client,
+            scope=SEARCH_RATE_SCOPE,
+            identity=str(patient.id),
+            limit=SEARCH_RATE_LIMIT,
+            window_seconds=SEARCH_RATE_WINDOW_SECONDS,
+        )
+    except RateLimitUnavailableError:
+        logger.warning("Search rate limiter unavailable; allowing request")
+        return
+
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many searches. Please wait a moment and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 # openings for one service at every clinic over a range of dates, for
 # the booking page. It runs many availability checks, so unlike the
-# single-day lookup it is for signed-in patients only.
+# single-day lookup it is for signed-in patients only, and rate limited.
 @router.get(
     "/search",
     response_model=AvailabilitySearchRead,
-    dependencies=[Depends(get_current_patient)],
+    dependencies=[Depends(enforce_search_rate_limit)],
 )
 def search_availability(
     db: DbSession,
@@ -207,5 +248,3 @@ def list_availability(
 # provides a replaceable utc clock for availability queries
 def get_current_time() -> datetime:
     return datetime.now(UTC)
-
-    

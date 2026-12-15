@@ -181,6 +181,9 @@ def test_agent_chat_rejects_invalid_message() -> None:
         "PatientStub", (), {"id": 7}
     )()
     app.dependency_overrides[enforce_chat_rate_limit] = lambda: None
+    # the real graph needs a Groq key; validation never reaches it
+    graph = FakeGraph()
+    app.dependency_overrides[get_agent_graph] = lambda: graph
 
     with TestClient(app) as client:
         response = client.post(
@@ -192,6 +195,7 @@ def test_agent_chat_rejects_invalid_message() -> None:
         )
 
     assert response.status_code == 422
+    assert graph.calls == []
 
 
 # checks chat confirmation never reports an executed booking

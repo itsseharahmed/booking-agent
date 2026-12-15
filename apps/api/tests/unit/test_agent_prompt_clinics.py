@@ -1,7 +1,8 @@
-"""The prompt must not let the assistant settle on one clinic.
+"""Prompt rules the assistant depends on.
 
-It used to offer only the first clinic a tool returned. These checks
-keep the instructions that send it to the all-clinic search.
+It used to offer only the first clinic a tool returned, and to ask
+patients for an appointment number they are never shown. These checks
+keep the instructions that fixed both.
 """
 
 from optometry.agent.graph import SYSTEM_PROMPT
@@ -30,3 +31,10 @@ def test_every_tool_the_prompt_names_is_registered() -> None:
     ):
         assert name in names
         assert name in SYSTEM_PROMPT
+
+
+def test_the_prompt_sends_cancellations_to_my_appointments() -> None:
+    assert "[My appointments](/appointments)" in SYSTEM_PROMPT
+    assert "Never ask for an appointment number" in SYSTEM_PROMPT
+    assert "propose_cancellation" not in SYSTEM_PROMPT
+    assert "Obtain the appointment ID" not in SYSTEM_PROMPT

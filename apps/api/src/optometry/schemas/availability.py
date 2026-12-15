@@ -48,5 +48,3 @@ class AvailabilitySearchRead(BaseModel):
     # every clinic searched, including those with no openings
     clinics_searched: list[str]
     options: list[AvailabilityOptionRead]
-
-    

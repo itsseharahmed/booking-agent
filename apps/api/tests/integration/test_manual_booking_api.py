@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from redis import Redis
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -384,3 +385,70 @@ def test_a_deleted_clinic_keeps_its_name_on_past_visits(
 
 def test_no_appointments_is_an_empty_list(client: TestClient) -> None:
     assert client.get("/appointments").json() == []
+
+
+# --- the search is rate limited per patient --------------------------------
+
+
+def test_too_many_searches_are_refused(
+    client: TestClient,
+    practice: dict,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("optometry.api.availability.SEARCH_RATE_LIMIT", 2)
+    params = {"service_id": practice["service"].id}
+
+    assert client.get("/availability/search", params=params).status_code == 200
+    assert client.get("/availability/search", params=params).status_code == 200
+
+    refused = client.get("/availability/search", params=params)
+
+    assert refused.status_code == 429
+    assert int(refused.headers["Retry-After"]) > 0
+
+
+def test_the_limit_is_per_patient(
+    client: TestClient,
+    practice: dict,
+    test_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("optometry.api.availability.SEARCH_RATE_LIMIT", 1)
+    params = {"service_id": practice["service"].id}
+
+    assert client.get("/availability/search", params=params).status_code == 200
+    assert client.get("/availability/search", params=params).status_code == 429
+
+    other = Patient(
+        first_name="Omar",
+        last_name="Ali",
+        email=f"omar-{uuid4().hex}@example.com",
+        password_hash=hash_password("secure-test-password-123"),
+    )
+    test_session.add(other)
+    test_session.flush()
+
+    token = create_access_token(patient_id=other.id, secret_key=SECRET)
+    response = client.get(
+        "/availability/search",
+        params=params,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+
+
+def test_searching_still_works_when_the_limiter_is_down(
+    client: TestClient,
+    practice: dict,
+) -> None:
+    # nothing listens on port 1, so every Redis call fails
+    unreachable = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.1)
+    client.app.dependency_overrides[get_availability_redis] = lambda: unreachable
+
+    response = client.get(
+        "/availability/search",
+        params={"service_id": practice["service"].id},
+    )
+
+    assert response.status_code == 200
