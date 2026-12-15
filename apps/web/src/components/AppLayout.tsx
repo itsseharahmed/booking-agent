@@ -5,7 +5,8 @@ import { useAuth } from "../auth/AuthContext";
 
 const navigation = [
   { label: "Overview", path: "/" },
-  { label: "Book appointment", path: "/assistant" },
+  { label: "Book appointment", path: "/book" },
+  { label: "Booking assistant", path: "/assistant" },
   { label: "My appointments", path: "/appointments" },
   { label: "Clinics", path: "/clinics" },
   { label: "Account", path: "/account" },

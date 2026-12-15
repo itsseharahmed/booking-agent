@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from redis import Redis
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from optometry.auth.dependencies import get_current_patient
@@ -18,6 +19,9 @@ from optometry.booking.service import (
 from optometry.cache.availability_cache import invalidate_availability
 from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.appointment import Appointment
+from optometry.db.models.appointment_service import AppointmentService
+from optometry.db.models.clinic import Clinic
+from optometry.db.models.optometrist import Optometrist
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
 from optometry.notifications.appointments import (
@@ -26,8 +30,9 @@ from optometry.notifications.appointments import (
 )
 from optometry.notifications.email import EmailSender, get_email_sender
 from optometry.schemas.appointment import (
-    AppointmentCreate,
     AppointmentRead,
+    PatientAppointmentCreate,
+    PatientAppointmentRead,
 )
 
 # router for this api module.
@@ -61,7 +66,7 @@ TORONTO = ZoneInfo("America/Toronto")
     status_code=201,
 )
 def create_booking(
-    payload: AppointmentCreate,
+    payload: PatientAppointmentCreate,
     db: DbSession,
     patient: CurrentPatient,
     redis_client: RedisClient,
@@ -73,6 +78,8 @@ def create_booking(
         payload,
         patient_id=patient.id,
         now=datetime.now(UTC),
+        # refuses the booking if the price changed after the patient saw it
+        expected_price=payload.expected_price,
     )
 
     # invalidate every service for this doctor and local appointment date
@@ -88,7 +95,65 @@ def create_booking(
     return appointment
 
 
-@router.get("", response_model=list[AppointmentRead])
+# adds the clinic, optometrist and service names to each appointment. One
+# query per kind of record, however many appointments there are. Hidden
+# (soft-deleted) records are included on purpose: a past appointment
+# keeps the name it was booked under.
+def with_names(
+    db: Session,
+    appointments: list[Appointment],
+) -> list[PatientAppointmentRead]:
+    clinic_ids = {appointment.clinic_id for appointment in appointments}
+    optometrist_ids = {appointment.optometrist_id for appointment in appointments}
+    service_ids = {appointment.service_id for appointment in appointments}
+
+    clinics: dict[int, str] = {}
+    optometrists: dict[int, str] = {}
+    services: dict[int, str] = {}
+
+    if clinic_ids:
+        clinics = {
+            row.id: row.name
+            for row in db.execute(
+                select(Clinic.id, Clinic.name).where(Clinic.id.in_(clinic_ids))
+            )
+        }
+
+    if optometrist_ids:
+        optometrists = {
+            row.id: f"{row.first_name} {row.last_name}"
+            for row in db.execute(
+                select(
+                    Optometrist.id,
+                    Optometrist.first_name,
+                    Optometrist.last_name,
+                ).where(Optometrist.id.in_(optometrist_ids))
+            )
+        }
+
+    if service_ids:
+        services = {
+            row.id: row.name
+            for row in db.execute(
+                select(AppointmentService.id, AppointmentService.name).where(
+                    AppointmentService.id.in_(service_ids)
+                )
+            )
+        }
+
+    return [
+        PatientAppointmentRead.model_validate(appointment).model_copy(
+            update={
+                "clinic_name": clinics.get(appointment.clinic_id),
+                "optometrist_name": optometrists.get(appointment.optometrist_id),
+                "service_name": services.get(appointment.service_id),
+            }
+        )
+        for appointment in appointments
+    ]
+
+
+@router.get("", response_model=list[PatientAppointmentRead])
 # loads the bookings record.
 def get_bookings(
     db: DbSession,
@@ -96,9 +161,9 @@ def get_bookings(
     clinic_id: Annotated[int | None, Query(gt=0)] = None,
     optometrist_id: Annotated[int | None, Query(gt=0)] = None,
     status: Literal["booked", "cancelled"] | None = None,
-) -> list[Appointment]:
+) -> list[PatientAppointmentRead]:
     # return the patient's appointment history, optionally filtered by clinic, doctor, or status.
-    return list_appointments(
+    appointments = list_appointments(
         db,
         patient_id=patient.id,
         clinic_id=clinic_id,
@@ -106,23 +171,27 @@ def get_bookings(
         status=status,
     )
 
+    return with_names(db, appointments)
+
 
 @router.get(
     "/{appointment_id}",
-    response_model=AppointmentRead,
+    response_model=PatientAppointmentRead,
 )
 # loads the booking record.
 def get_booking(
     appointment_id: int,
     db: DbSession,
     patient: CurrentPatient,
-) -> Appointment:
+) -> PatientAppointmentRead:
     # fetch one appointment for the current patient, ensuring ownership is enforced.
-    return get_appointment(
+    appointment = get_appointment(
         db,
         appointment_id,
         patient_id=patient.id,
     )
+
+    return with_names(db, [appointment])[0]
 
 
 @router.post(

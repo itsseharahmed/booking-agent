@@ -2,6 +2,7 @@
 
 from langchain_core.tools import BaseTool
 
+from optometry.agent.tools.appointment_search import find_available_appointments
 from optometry.agent.tools.availability import check_appointment_availability
 from optometry.agent.tools.clinic_knowledge import get_clinic_knowledge
 from optometry.agent.tools.clinics import list_active_clinics
@@ -23,6 +24,7 @@ def get_read_only_tools() -> list[BaseTool]:
         list_active_clinics,
         list_active_optometrists,
         list_active_services,
+        find_available_appointments,
         check_appointment_availability,
         propose_booking,
         propose_cancellation,

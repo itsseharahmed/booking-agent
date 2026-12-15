@@ -13,6 +13,10 @@ export type Appointment = {
   appointment_price: string;
   status: "booked" | "cancelled";
   cancelled_at: string | null;
+  // names from the server, so the page never has to show an id
+  clinic_name?: string | null;
+  optometrist_name?: string | null;
+  service_name?: string | null;
 };
 
 export type Clinic = {

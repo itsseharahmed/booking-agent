@@ -1,0 +1,201 @@
+/* booking without the assistant; colours match the patient pages */
+
+.book-page .site-page-heading a {
+  color: #243630;
+  font-weight: 600;
+}
+
+.book-step {
+  margin-bottom: 20px;
+  padding: 28px 32px;
+  border: 1px solid #e3e6df;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.book-step h2 {
+  margin: 0 0 16px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+}
+
+.book-step h3 {
+  margin: 22px 0 10px;
+  color: #33463a;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.book-step label {
+  display: block;
+  margin-bottom: 6px;
+  color: #8b968e;
+  font-size: 12px;
+}
+
+.book-step select {
+  width: 100%;
+  max-width: 420px;
+  padding: 11px 12px;
+  border: 1px solid #d5dbd2;
+  border-radius: 8px;
+  background: #fff;
+  color: #243630;
+  font: inherit;
+}
+
+.book-step .hint {
+  margin: 10px 0 0;
+  color: #738078;
+  font-size: 13px;
+}
+
+.book-week {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.book-week h2 {
+  margin: 0;
+}
+
+.book-week-controls,
+.book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.book-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.book-choice,
+.book-time,
+.book-secondary {
+  border: 1px solid #d5dbd2;
+  border-radius: 8px;
+  background: #fff;
+  color: #243630;
+  font: inherit;
+  cursor: pointer;
+}
+
+.book-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.book-choice strong {
+  font-size: 14px;
+}
+
+.book-choice span {
+  color: #738078;
+  font-size: 12px;
+}
+
+.book-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.book-time {
+  min-width: 96px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.book-secondary {
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.book-choice:hover:not(:disabled),
+.book-time:hover:not(:disabled),
+.book-secondary:hover:not(:disabled) {
+  border-color: #243630;
+}
+
+.book-choice[aria-pressed="true"],
+.book-time[aria-pressed="true"] {
+  border-color: #243630;
+  background: #243630;
+  color: #fff;
+}
+
+.book-choice[aria-pressed="true"] span {
+  color: #dfe6df;
+}
+
+.book-secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.book-review .appointment-info {
+  margin-bottom: 24px;
+}
+
+.book-confirm {
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 8px;
+  background: #243630;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.book-confirm:hover:not(:disabled) {
+  background: #3a5146;
+}
+
+.book-confirm:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.book-done {
+  padding: 44px 40px;
+  border: 1px solid #e3e6df;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.book-done h1 {
+  margin: 12px 0 10px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 34px;
+  font-weight: 400;
+}
+
+.book-done p {
+  margin: 0;
+  color: #4d5f53;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.book-done .site-primary-link {
+  margin-top: 0;
+}
+
+.book-done .book-actions {
+  margin-top: 26px;
+}

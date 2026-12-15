@@ -24,6 +24,7 @@ from optometry.agent.tools.confirmation import (
     consume_confirmation,
     prepare_confirmation,
 )
+from optometry.agent.tools.naming import booking_names
 from optometry.auth.dependencies import get_current_patient
 from optometry.availability.service import get_availability
 from optometry.booking.service import get_appointment
@@ -139,6 +140,14 @@ def prepare_booking(
             "clinic_id": payload.clinic_id,
             "optometrist_id": payload.optometrist_id,
             "service_id": payload.service_id,
+            # the ids identify the booking; the names are what the
+            # patient reviews before approving it
+            **booking_names(
+                db,
+                clinic_id=payload.clinic_id,
+                optometrist_id=payload.optometrist_id,
+                service_id=payload.service_id,
+            ),
             "start_at": requested_start.isoformat(),
             "appointment_price": str(Decimal(price)),
         },
@@ -185,6 +194,13 @@ def prepare_cancellation(
         action="cancel",
         details={
             "appointment_id": appointment.id,
+            # so the patient can see which appointment they are cancelling
+            **booking_names(
+                db,
+                clinic_id=appointment.clinic_id,
+                optometrist_id=appointment.optometrist_id,
+                service_id=appointment.service_id,
+            ),
             "start_at": appointment.start_at.isoformat(),
         },
     )

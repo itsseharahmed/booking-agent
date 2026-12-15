@@ -121,6 +121,36 @@ export default function AppointmentsPage() {
     return services.find((service) => service.id === id);
   }
 
+  // names come with the appointment; the lists are a fallback for an
+  // older server. Never an id: the patient has no use for one.
+  function serviceName(appointment: Appointment): string {
+    return (
+      appointment.service_name ??
+      getService(appointment.service_id)?.name ??
+      "Appointment"
+    );
+  }
+
+  function clinicName(appointment: Appointment): string {
+    return (
+      appointment.clinic_name ??
+      getClinic(appointment.clinic_id)?.name ??
+      "Clinic details unavailable"
+    );
+  }
+
+  function optometristName(appointment: Appointment): string {
+    return appointment.optometrist_name ?? "Optometrist details unavailable";
+  }
+
+  function visitLabel(appointment: Appointment): string {
+    if (isUpcoming(appointment)) return "UPCOMING VISIT";
+
+    return appointment.status === "cancelled"
+      ? "CANCELLED VISIT"
+      : "PAST VISIT";
+  }
+
   async function post<T>(path: string, body?: unknown): Promise<T> {
     const response = await authenticatedFetch(path, {
       method: "POST",
@@ -225,6 +255,7 @@ export default function AppointmentsPage() {
     setError("");
 
     const appointmentId = pending.appointment.id;
+    const cancelled = pending.appointment;
 
     try {
       const result = await post<{
@@ -257,7 +288,9 @@ export default function AppointmentsPage() {
       );
 
       setPending(null);
-      setNotice(`Appointment #${appointmentId} was cancelled.`);
+      setNotice(
+        `Your ${serviceName(cancelled)} on ${formatDate(cancelled.start_at)} was cancelled.`,
+      );
       setTab("history");
     } catch {
       //an uncertain response must not trigger another write
@@ -345,14 +378,11 @@ export default function AppointmentsPage() {
           ) : (
             <div className="appointment-list">
               {visible.map((appointment) => {
-                const clinic = getClinic(appointment.clinic_id);
-                const service = getService(appointment.service_id);
-
                 return (
                   <article key={appointment.id} className="appointment-item">
                     <div className="appointment-item-header">
                       <span className="site-eyebrow">
-                        APPOINTMENT #{appointment.id}
+                        {visitLabel(appointment)}
                       </span>
 
                       <span
@@ -368,10 +398,7 @@ export default function AppointmentsPage() {
                       </span>
                     </div>
 
-                    <h2>
-                      {service?.name ??
-                        `Appointment service #${appointment.service_id}`}
-                    </h2>
+                    <h2>{serviceName(appointment)}</h2>
 
                     <dl className="appointment-info">
                       <div>
@@ -381,14 +408,12 @@ export default function AppointmentsPage() {
 
                       <div>
                         <dt>Clinic</dt>
-                        <dd>
-                          {clinic?.name ?? `Clinic #${appointment.clinic_id}`}
-                        </dd>
+                        <dd>{clinicName(appointment)}</dd>
                       </div>
 
                       <div>
                         <dt>Optometrist</dt>
-                        <dd>Provider #{appointment.optometrist_id}</dd>
+                        <dd>{optometristName(appointment)}</dd>
                       </div>
 
                       <div>
@@ -426,7 +451,10 @@ export default function AppointmentsPage() {
 
           <h2>Cancel this appointment?</h2>
 
-          <p>Appointment #{pending.appointment.id}</p>
+          <p>
+            {serviceName(pending.appointment)} at{" "}
+            {clinicName(pending.appointment)}
+          </p>
 
           <p>{formatDate(pending.appointment.start_at)}</p>
 

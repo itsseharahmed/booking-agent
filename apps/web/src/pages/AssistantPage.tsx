@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import "../App.css";
 import { useAuth } from "../auth/AuthContext";
 import ChatMessage from "../components/ChatMessage";
@@ -102,6 +103,41 @@ function formatDetail(key: string, value: string | number): string {
   }
 
   return String(value);
+}
+
+// what the patient reviews before approving, in this order. The
+// confirmation also carries ids, which identify the booking for the
+// server and are never shown.
+const DETAIL_LABELS: [key: string, label: string][] = [
+  ["service_name", "Service"],
+  ["clinic_name", "Clinic"],
+  ["optometrist_name", "Optometrist"],
+  ["start_at", "Date and time"],
+  ["appointment_price", "Price"],
+];
+
+function reviewDetails(
+  details: Record<string, string | number>,
+): [label: string, value: string][] {
+  return DETAIL_LABELS.filter(([key]) => details[key] !== undefined).map(
+    ([key, label]) => [label, formatDetail(key, details[key])],
+  );
+}
+
+// "Comprehensive Eye Exam at Lawrence Optical on Saturday, ..." from
+// whichever names the server returned
+function describeAppointment(data: Record<string, unknown>): string {
+  const service =
+    typeof data.service_name === "string" ? data.service_name : "";
+  const clinic = typeof data.clinic_name === "string" ? data.clinic_name : "";
+  const when =
+    typeof data.start_at === "string"
+      ? formatDetail("start_at", data.start_at)
+      : "";
+
+  return [service, clinic && `at ${clinic}`, when && `on ${when}`]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function App() {
@@ -256,21 +292,23 @@ function App() {
         );
       }
 
-      const successMessage =
-        prepared.action === "book"
-          ? `Appointment ${appointmentId} booked successfully.`
-          : `Appointment ${appointmentId} cancelled successfully.`;
+      // the id proves the write happened; the patient hears names
+      const appointment = describeAppointment(data);
+      const booked = prepared.action === "book";
 
-      setResult(successMessage);
+      setResult(
+        booked
+          ? "Your appointment is booked. You'll find it under My appointments."
+          : "Your appointment is cancelled.",
+      );
 
       setMessages((previous) => [
         ...previous,
         {
           role: "assistant",
-          content:
-            prepared.action === "book"
-              ? `**Booking completed.** Appointment ID: ${appointmentId}.`
-              : `**Cancellation completed.** Appointment ID: ${appointmentId}.`,
+          content: booked
+            ? `**Booking completed.**${appointment ? ` ${appointment}.` : ""}`
+            : `**Cancellation completed.**${appointment ? ` ${appointment}.` : ""}`,
         },
       ]);
 
@@ -303,6 +341,11 @@ function App() {
         <p>
           Tell us what you need. We'll guide you through scheduling and
           confirmation.
+        </p>
+
+        <p>
+          Prefer to pick a time yourself?{" "}
+          <Link to="/book">Book without the assistant</Link>.
         </p>
       </header>
 
@@ -429,10 +472,10 @@ function App() {
           </p>
 
           <dl className="confirmation-details">
-            {Object.entries(prepared.details).map(([key, value]) => (
-              <div key={key}>
-                <dt>{key.replaceAll("_", " ")}</dt>
-                <dd>{formatDetail(key, value)}</dd>
+            {reviewDetails(prepared.details).map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
               </div>
             ))}
           </dl>

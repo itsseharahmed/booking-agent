@@ -104,9 +104,16 @@ export default function AdminTeamPage() {
   }, [adminFetch, loadInvites]);
 
   function clinicNames(ids: number[]): string {
-    return ids
-      .map((id) => clinics.find((clinic) => clinic.id === id)?.name ?? `#${id}`)
-      .join(", ");
+    return (
+      ids
+        // a clinic missing from the list has been removed; never show its id
+        .map(
+          (id) =>
+            clinics.find((clinic) => clinic.id === id)?.name ??
+            "Removed clinic",
+        )
+        .join(", ")
+    );
   }
 
   function toggleClinic(id: number, checked: boolean) {
@@ -179,7 +186,9 @@ export default function AdminTeamPage() {
       // 404 means it was already used, expired or revoked: refreshing the
       // list is the right outcome either way
       if (!response.ok && response.status !== 404) {
-        throw new Error(`Unable to revoke the invitation (${response.status}).`);
+        throw new Error(
+          `Unable to revoke the invitation (${response.status}).`,
+        );
       }
 
       setNotice(`Invitation for ${invite.email} withdrawn.`);

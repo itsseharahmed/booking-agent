@@ -2,11 +2,18 @@
 
 from datetime import UTC, date, datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from redis import Redis
 from sqlalchemy.orm import Session
 
+from optometry.agent.tools.appointment_search import (
+    DEFAULT_SEARCH_DAYS,
+    MAX_SEARCH_DAYS,
+    fetch_available_appointments,
+)
+from optometry.auth.dependencies import get_current_patient
 from optometry.availability.service import get_availability
 from optometry.cache.availability_cache import (
     availability_cache_key,
@@ -20,6 +27,7 @@ from optometry.core.appointments import APPOINTMENT_DURATION_MINUTES
 from optometry.db.session import get_db
 from optometry.schemas.availability import (
     AvailabilityRead,
+    AvailabilitySearchRead,
     AvailabilitySlotRead,
 )
 
@@ -34,6 +42,44 @@ def get_redis_client() -> Redis:
 
 
 RedisClient = Annotated[Redis, Depends(get_redis_client)]
+
+TORONTO = ZoneInfo("America/Toronto")
+
+
+# openings for one service at every clinic over a range of dates, for
+# the booking page. It runs many availability checks, so unlike the
+# single-day lookup it is for signed-in patients only.
+@router.get(
+    "/search",
+    response_model=AvailabilitySearchRead,
+    dependencies=[Depends(get_current_patient)],
+)
+def search_availability(
+    db: DbSession,
+    service_id: Annotated[int, Query(gt=0)],
+    start_date: date | None = None,
+    days: Annotated[int, Query(ge=1, le=MAX_SEARCH_DAYS)] = DEFAULT_SEARCH_DAYS,
+    clinic_id: Annotated[int | None, Query(gt=0)] = None,
+) -> AvailabilitySearchRead:
+    now = get_current_time()
+
+    result = fetch_available_appointments(
+        db=db,
+        service_id=service_id,
+        # the search moves a past date up to today
+        start_date=start_date or now.astimezone(TORONTO).date(),
+        now=now,
+        days=days,
+        clinic_id=clinic_id,
+    )
+
+    if "error" in result:
+        raise HTTPException(
+            status_code=int(result["status_code"]),
+            detail=str(result["error"]),
+        )
+
+    return AvailabilitySearchRead.model_validate(result)
 
 
 @router.get("", response_model=AvailabilityRead)
@@ -161,3 +207,5 @@ def list_availability(
 # provides a replaceable utc clock for availability queries
 def get_current_time() -> datetime:
     return datetime.now(UTC)
+
+    

@@ -1,9 +1,10 @@
 """Integration tests for authenticated agent confirmations."""
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
@@ -23,6 +24,23 @@ from optometry.api.agent_confirmations import (
 )
 from optometry.auth.dependencies import get_current_patient
 from optometry.db.session import get_db
+
+# the names the patient reviews; the database here is a mock, so the
+# lookup is replaced with fixed names
+NAMES = {
+    "clinic_name": "Lawrence Optical",
+    "optometrist_name": "Shahina Shaikh",
+    "service_name": "Comprehensive Eye Exam",
+}
+
+
+@pytest.fixture(autouse=True)
+def fixed_names() -> Iterator[MagicMock]:
+    with patch(
+        "optometry.api.agent_confirmations.booking_names",
+        return_value=NAMES,
+    ) as names:
+        yield names
 
 
 @pytest.fixture
@@ -62,6 +80,9 @@ def test_prepare_booking(client: TestClient, test_redis: Redis) -> None:
     data = response.json()
     assert data["action"] == "book"
     assert data["details"]["appointment_price"] == "95.00"
+    # the patient reviews names, not ids
+    for key, name in NAMES.items():
+        assert data["details"][key] == name
 
     token = data["confirmation_token"]
 
@@ -112,9 +133,13 @@ def test_prepare_booking_rejects_unavailable_slot(
 def test_prepare_cancellation(
     client: TestClient,
     test_redis: Redis,
+    fixed_names: MagicMock,
 ) -> None:
     appointment = SimpleNamespace(
         id=42,
+        clinic_id=1,
+        optometrist_id=2,
+        service_id=3,
         status="booked",
         start_at=datetime.now(UTC) + timedelta(days=7),
     )
@@ -130,6 +155,14 @@ def test_prepare_cancellation(
 
     assert response.status_code == 200
     assert mock_get.call_args.kwargs["patient_id"] == 7
+
+    # the patient can see which appointment they are cancelling
+    for key, name in NAMES.items():
+        assert response.json()["details"][key] == name
+
+    fixed_names.assert_called_once_with(
+        ANY, clinic_id=1, optometrist_id=2, service_id=3
+    )
 
     token = response.json()["confirmation_token"]
 
@@ -173,6 +206,9 @@ def test_confirmation_cannot_be_approved_twice(
 ) -> None:
     appointment = SimpleNamespace(
         id=42,
+        clinic_id=1,
+        optometrist_id=2,
+        service_id=3,
         status="booked",
         start_at=datetime.now(UTC) + timedelta(days=7),
     )
@@ -201,6 +237,9 @@ def test_confirmation_rejects_different_patient(
 ) -> None:
     appointment = SimpleNamespace(
         id=42,
+        clinic_id=1,
+        optometrist_id=2,
+        service_id=3,
         status="booked",
         start_at=datetime.now(UTC) + timedelta(days=7),
     )
@@ -480,6 +519,9 @@ def test_prepare_agent_cancellation_proposal(
 ) -> None:
     appointment = SimpleNamespace(
         id=42,
+        clinic_id=1,
+        optometrist_id=2,
+        service_id=3,
         status="booked",
         start_at=datetime.now(UTC) + timedelta(days=7),
     )

@@ -31,6 +31,9 @@ const appointment = {
   appointment_price: "95.00",
   status: "booked" as const,
   cancelled_at: null,
+  clinic_name: "Lawrence Optical",
+  optometrist_name: "Shahina Shaikh",
+  service_name: "Comprehensive Eye Exam",
 };
 
 beforeEach(() => {
@@ -53,7 +56,13 @@ describe("AppointmentsPage", () => {
   it("shows upcoming appointments from the API", async () => {
     renderPage();
 
-    expect(await screen.findByText("APPOINTMENT #42")).toBeInTheDocument();
+    expect(await screen.findByText("UPCOMING VISIT")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Comprehensive Eye Exam" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Lawrence Optical")).toBeInTheDocument();
+    expect(screen.getByText("Shahina Shaikh")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("#");
 
     expect(
       screen.getByRole("button", {
@@ -115,9 +124,9 @@ describe("AppointmentsPage", () => {
     );
 
     await waitFor(() => {
-      expect(
-        screen.getByText("Appointment #42 was cancelled."),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /^Your Comprehensive Eye Exam on .* was cancelled\.$/,
+      );
     });
 
     expect(authenticatedFetch).toHaveBeenCalledTimes(3);
@@ -127,5 +136,28 @@ describe("AppointmentsPage", () => {
       "/agent/confirmations/test-cancel-token/execute/cancel",
       expect.objectContaining({ method: "POST" }),
     );
+  });
+});
+
+describe("AppointmentsPage without names from the server", () => {
+  it("never falls back to showing an id", async () => {
+    const { clinic_name, optometrist_name, service_name, ...bare } =
+      appointment;
+    void clinic_name;
+    void optometrist_name;
+    void service_name;
+
+    vi.mocked(patientApi.appointments).mockResolvedValue([bare]);
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Appointment" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Clinic details unavailable")).toBeInTheDocument();
+    expect(
+      screen.getByText("Optometrist details unavailable"),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("#");
   });
 });

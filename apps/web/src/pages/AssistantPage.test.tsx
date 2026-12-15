@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { MemoryRouter } from "react-router-dom";
+
 import AssistantPage from "./AssistantPage";
 
 // Must stay at the top level: vi.mock is hoisted above every import.
@@ -19,7 +21,11 @@ afterEach(() => {
 
 describe("AssistantPage", () => {
   it("shows the authenticated booking interface", () => {
-    render(<AssistantPage />);
+    render(
+      <MemoryRouter>
+        <AssistantPage />
+      </MemoryRouter>,
+    );
 
     expect(
       screen.getByRole("heading", {
@@ -47,7 +53,11 @@ describe("AssistantPage", () => {
 
     vi.stubGlobal("fetch", mockFetch);
 
-    render(<AssistantPage />);
+    render(
+      <MemoryRouter>
+        <AssistantPage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByLabelText(/your message/i), {
       target: { value: "I want an eye exam" },
@@ -86,7 +96,11 @@ describe("AssistantPage", () => {
 
     vi.stubGlobal("fetch", mockFetch);
 
-    render(<AssistantPage />);
+    render(
+      <MemoryRouter>
+        <AssistantPage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByLabelText(/your message/i), {
       target: { value: "Cancel appointment 42" },

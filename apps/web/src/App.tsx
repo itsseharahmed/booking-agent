@@ -6,6 +6,7 @@ import ProtectedRoute from "./auth/ProtectedRoute";
 import AppLayout from "./components/AppLayout";
 import AppointmentsPage from "./pages/AppointmentsPage";
 import AssistantPage from "./pages/AssistantPage";
+import BookPage from "./pages/BookPage";
 import ClinicsPage from "./pages/ClinicsPage";
 import DashboardPage from "./pages/DashboardPage";
 import LoginPage from "./pages/LoginPage";
@@ -29,7 +30,9 @@ const AdminTeamPage = lazy(() => import("./pages/AdminTeamPage"));
 const AdminActivityPage = lazy(() => import("./pages/AdminActivityPage"));
 const AdminAccountPage = lazy(() => import("./pages/AdminAccountPage"));
 const AdminKnowledgePage = lazy(() => import("./pages/AdminKnowledgePage"));
-const AdminOptometristsPage = lazy(() => import("./pages/AdminOptometristsPage"));
+const AdminOptometristsPage = lazy(
+  () => import("./pages/AdminOptometristsPage"),
+);
 const AdminPracticePage = lazy(() => import("./pages/AdminPracticePage"));
 const AdminSchedulesPage = lazy(() => import("./pages/AdminSchedulesPage"));
 const AdminServicesPage = lazy(() => import("./pages/AdminServicesPage"));
@@ -66,7 +69,10 @@ export default function App() {
               />
 
               <Route path="/admin/login" element={<AdminLoginPage />} />
-              <Route path="/admin/accept-invite" element={<AcceptInvitePage />} />
+              <Route
+                path="/admin/accept-invite"
+                element={<AcceptInvitePage />}
+              />
               <Route
                 path="/admin/forgot-password"
                 element={
@@ -96,13 +102,19 @@ export default function App() {
                     element={<Navigate to="/admin/locations" replace />}
                   />
                   <Route
-                  path="/admin/front-desk"
-                  element={<AdminFrontDeskPage />}
-                />
-                {/* not /admin/appointments: the dev proxy sends that to the API */}
-                <Route path="/admin/bookings" element={<AdminBookingsPage />} />
-                <Route path="/admin/account" element={<AdminAccountPage />} />
-                  <Route path="/admin/locations" element={<AdminClinicsPage />} />
+                    path="/admin/front-desk"
+                    element={<AdminFrontDeskPage />}
+                  />
+                  {/* not /admin/appointments: the dev proxy sends that to the API */}
+                  <Route
+                    path="/admin/bookings"
+                    element={<AdminBookingsPage />}
+                  />
+                  <Route path="/admin/account" element={<AdminAccountPage />} />
+                  <Route
+                    path="/admin/locations"
+                    element={<AdminClinicsPage />}
+                  />
                   <Route
                     path="/admin/optometrists"
                     element={<AdminOptometristsPage />}
@@ -139,6 +151,7 @@ export default function App() {
               <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
                   <Route index element={<DashboardPage />} />
+                  <Route path="book" element={<BookPage />} />
                   <Route path="assistant" element={<AssistantPage />} />
                   <Route path="appointments" element={<AppointmentsPage />} />
                   <Route path="clinics" element={<ClinicsPage />} />

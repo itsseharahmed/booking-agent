@@ -1,5 +1,6 @@
 """Persistent LangGraph conversation management."""
 
+import logging
 import re
 from typing import Any
 from uuid import UUID
@@ -10,6 +11,7 @@ from langchain_core.messages import (
     messages_from_dict,
     messages_to_dict,
 )
+from langgraph.errors import GraphRecursionError
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -17,7 +19,17 @@ from sqlalchemy.orm import Session
 from optometry.agent.proposals import ActionProposal, extract_latest_proposal
 from optometry.db.models.agent_conversation import AgentConversation
 
+logger = logging.getLogger(__name__)
+
 MAX_HISTORY_MESSAGES = 40
+
+# the agent went round in circles and hit the step limit; nothing was
+# booked or cancelled, so the patient can simply try again
+LOOP_MESSAGE = (
+    "Sorry, I couldn't work that out. Could you try again with the "
+    "clinic, the service and the day you'd like? You can also call the "
+    "clinic directly."
+)
 
 # chat cannot finalize appointment changes
 CONFIRMATION_MESSAGE = (
@@ -116,34 +128,43 @@ def run_conversation(
 
     history = messages_from_dict(conversation.messages)
 
-    result = graph.invoke(
-        {
-            "messages": [
-                *history,
-                HumanMessage(content=message),
-            ]
-        },
-        config={"recursion_limit": 30},
-    )
+    request = [*history, HumanMessage(content=message)]
 
-    messages = result["messages"]
-    proposal = extract_latest_proposal(messages)
+    try:
+        result = graph.invoke(
+            {"messages": request},
+            config={"recursion_limit": 30},
+        )
 
-    if not messages or not isinstance(messages[-1], AIMessage):
-        raise RuntimeError("Agent did not return a final response")
+    except GraphRecursionError:
+        logger.warning("Agent hit the step limit in conversation %s", conversation_id)
 
-    response = messages[-1].content
+        # keep the patient's message and the apology, not the half-finished
+        # tool calls, so the next turn starts from a clean history
+        messages: list[Any] = [*request, AIMessage(content=LOOP_MESSAGE)]
+        proposal: ActionProposal | None = None
+        response = LOOP_MESSAGE
 
-    if not isinstance(response, str) or not response.strip():
-        raise RuntimeError("Agent returned an empty response")
+    else:
+        messages = result["messages"]
+        proposal = extract_latest_proposal(messages)
 
-    response = enforce_chat_write_boundary(
-        patient_message=message,
-        assistant_response=response,
-    )
+        if not messages or not isinstance(messages[-1], AIMessage):
+            raise RuntimeError("Agent did not return a final response")
 
-    # persist the corrected response, not the misleading original
-    messages[-1] = AIMessage(content=response)
+        content = messages[-1].content
+
+        if not isinstance(content, str) or not content.strip():
+            raise RuntimeError("Agent returned an empty response")
+
+        response = enforce_chat_write_boundary(
+            patient_message=message,
+            assistant_response=content,
+        )
+
+        # persist the corrected response, not the misleading original
+        messages[-1] = AIMessage(content=response)
+
     # retain complete recent turns without splitting tool-call sequences
     turns: list[list[Any]] = []
 

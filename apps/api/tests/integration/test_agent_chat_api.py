@@ -5,10 +5,12 @@ from uuid import UUID, uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.errors import GraphRecursionError
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.orm import Session
 
+from optometry.agent.conversations import LOOP_MESSAGE
 from optometry.api.agent_chat import (
     enforce_chat_rate_limit,
     get_agent_graph,
@@ -308,3 +310,103 @@ def test_chat_rejects_request_when_limiter_unavailable(
 
     assert response.status_code == 503
     assert graph.calls == []
+
+
+class LoopingGraph:
+    """Loops on the first call, then answers normally."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[Any]] = []
+
+    def invoke(
+        self,
+        state: dict[str, Any],
+        config: dict[str, Any],
+    ) -> dict[str, Any]:
+        messages = state["messages"]
+        self.calls.append(messages)
+
+        if len(self.calls) == 1:
+            raise GraphRecursionError("Recursion limit of 30 reached")
+
+        return {"messages": [*messages, AIMessage(content="Here you go.")]}
+
+
+def chat_app(test_session: Session, patient: Patient, graph: Any) -> FastAPI:
+    app = FastAPI()
+    app.include_router(router)
+
+    app.dependency_overrides[get_agent_graph] = lambda: graph
+    app.dependency_overrides[enforce_chat_rate_limit] = lambda: None
+    app.dependency_overrides[get_db] = lambda: test_session
+    app.dependency_overrides[get_current_patient] = lambda: patient
+
+    return app
+
+
+# checks a looping agent gets an apology the patient can act on, not an error
+def test_chat_answers_when_the_agent_loops(test_session: Session) -> None:
+    patient = create_test_patient(
+        test_session,
+        f"agent-loop-{uuid4()}@example.com",
+    )
+
+    with TestClient(chat_app(test_session, patient, LoopingGraph())) as client:
+        response = client.post("/agent/chat", json={"message": "Book me in"})
+
+    assert response.status_code == 200
+    assert response.json()["response"] == LOOP_MESSAGE
+    assert response.json()["proposal"] is None
+
+
+# checks the conversation carries on cleanly after a loop
+def test_chat_continues_after_the_agent_loops(test_session: Session) -> None:
+    patient = create_test_patient(
+        test_session,
+        f"agent-loop-next-{uuid4()}@example.com",
+    )
+    graph = LoopingGraph()
+
+    with TestClient(chat_app(test_session, patient, graph)) as client:
+        first = client.post("/agent/chat", json={"message": "Book me in"})
+        second = client.post(
+            "/agent/chat",
+            json={
+                "message": "Lawrence, eye exam, Saturday",
+                "conversation_id": first.json()["conversation_id"],
+            },
+        )
+
+    assert second.status_code == 200
+    assert second.json()["response"] == "Here you go."
+
+    # the saved history is the patient's message and the apology only
+    history = graph.calls[1]
+    assert [type(item) for item in history] == [
+        HumanMessage,
+        AIMessage,
+        HumanMessage,
+    ]
+    assert history[1].content == LOOP_MESSAGE
+
+
+# checks other agent failures still report the agent as unavailable
+def test_chat_reports_other_agent_failures(test_session: Session) -> None:
+    patient = create_test_patient(
+        test_session,
+        f"agent-broken-{uuid4()}@example.com",
+    )
+
+    class BrokenGraph:
+        def invoke(
+            self,
+            state: dict[str, Any],
+            config: dict[str, Any],
+        ) -> dict[str, Any]:
+            raise RuntimeError("model unavailable")
+
+    with TestClient(chat_app(test_session, patient, BrokenGraph())) as client:
+        response = client.post("/agent/chat", json={"message": "Hello"})
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Agent temporarily unavailable"

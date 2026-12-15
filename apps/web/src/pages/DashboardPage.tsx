@@ -100,8 +100,18 @@ export default function DashboardPage() {
               {nextAppointment ? (
                 <>
                   <h2>{formatDate(nextAppointment.start_at)}</h2>
-                  <p>{nextClinic?.name ?? "Clinic details unavailable"}</p>
-                  <p>Appointment #{nextAppointment.id}</p>
+                  <p>
+                    {nextAppointment.clinic_name ??
+                      nextClinic?.name ??
+                      "Clinic details unavailable"}
+                  </p>
+                  {nextAppointment.service_name && (
+                    <p>
+                      {nextAppointment.service_name}
+                      {nextAppointment.optometrist_name &&
+                        ` with ${nextAppointment.optometrist_name}`}
+                    </p>
+                  )}
 
                   <Link className="site-primary-link" to="/appointments">
                     View appointment <span aria-hidden="true">→</span>

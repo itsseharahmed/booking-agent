@@ -14,6 +14,18 @@ class AppointmentCreate(BaseModel):
     start_at: datetime
 
 
+# a patient booking from the booking page. The price is the one the
+# patient was shown; the booking is refused if it has changed since.
+# Optional, so existing callers keep working.
+class PatientAppointmentCreate(AppointmentCreate):
+    expected_price: Decimal | None = Field(
+        default=None,
+        ge=0,
+        max_digits=10,
+        decimal_places=2,
+    )
+
+
 # handles the AppointmentRead workflow.
 class AppointmentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -34,6 +46,15 @@ class AppointmentRead(BaseModel):
     cancelled_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+# an appointment as the patient sees it: with the names of the clinic,
+# optometrist and service, so the page never has to show an id. A name
+# is None only if the record has gone, which a soft delete prevents.
+class PatientAppointmentRead(AppointmentRead):
+    clinic_name: str | None = None
+    optometrist_name: str | None = None
+    service_name: str | None = None
 
 
 # what happened to the patient's email after a booking or cancellation

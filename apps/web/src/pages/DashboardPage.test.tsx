@@ -53,6 +53,9 @@ describe("Patient dashboard", () => {
         appointment_price: "95.00",
         status: "booked",
         cancelled_at: null,
+        clinic_name: "Test Clinic",
+        optometrist_name: "Shahina Shaikh",
+        service_name: "Comprehensive Eye Exam",
       },
     ]);
 
@@ -79,7 +82,10 @@ describe("Patient dashboard", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Appointment #42")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Comprehensive Eye Exam with Shahina Shaikh"),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("#42");
 
     expect(screen.getByText("Test Clinic")).toBeInTheDocument();
     expect(screen.getByText("1 upcoming")).toBeInTheDocument();
