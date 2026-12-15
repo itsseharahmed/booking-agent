@@ -63,3 +63,10 @@ class Clinic(Base):
         nullable=False,
         server_default="0.00",
     )
+
+    # set when a clinic with appointment history is deleted; it is gone
+    # everywhere, but past appointments still point at it
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )

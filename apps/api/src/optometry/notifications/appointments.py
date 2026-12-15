@@ -10,7 +10,7 @@ patient was told.
 
 import logging
 from collections.abc import Callable
-from typing import Literal
+from typing import Final, Literal
 
 from sqlalchemy.orm import Session
 
@@ -29,10 +29,10 @@ from optometry.notifications.messages import (
 
 logger = logging.getLogger(__name__)
 
-EMAIL_SENT = "sent"
-EMAIL_FAILED = "failed"
+EMAIL_SENT: Final = "sent"
+EMAIL_FAILED: Final = "failed"
 # a walk-in booked with a phone number only
-EMAIL_NO_ADDRESS = "no_email"
+EMAIL_NO_ADDRESS: Final = "no_email"
 
 EmailOutcome = Literal["sent", "failed", "no_email"]
 

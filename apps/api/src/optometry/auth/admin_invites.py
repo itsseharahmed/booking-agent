@@ -89,7 +89,15 @@ def issue_invite(
         raise InviteConflictError(EXISTING_ADMIN_MESSAGE)
 
     requested = sorted(set(clinic_ids))
-    found = set(db.scalars(select(Clinic.id).where(Clinic.id.in_(requested))))
+    # a deleted clinic counts as unknown: nobody can be invited to it
+    found = set(
+        db.scalars(
+            select(Clinic.id).where(
+                Clinic.id.in_(requested),
+                Clinic.deleted_at.is_(None),
+            )
+        )
+    )
     missing = [clinic_id for clinic_id in requested if clinic_id not in found]
 
     if missing:

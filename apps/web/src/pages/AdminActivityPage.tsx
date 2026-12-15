@@ -31,6 +31,7 @@ const CATEGORIES = [
   { value: "clinic", label: "Clinics" },
   { value: "schedule", label: "Schedules" },
   { value: "optometrist", label: "Optometrists" },
+  { value: "service", label: "Services" },
   { value: "invite", label: "Team" },
 ];
 

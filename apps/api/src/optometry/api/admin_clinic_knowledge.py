@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from optometry.auth.admin_dependencies import require_clinic_access
+from optometry.catalog.deletion import get_live
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.clinic_knowledge import ClinicKnowledge
 from optometry.db.session import get_db
@@ -45,8 +46,8 @@ def get_admin_clinic_knowledge(
     clinic_id: int,
     db: DbSession,
 ) -> ClinicKnowledge:
-    # reject clinics that do not exist
-    if db.get(Clinic, clinic_id) is None:
+    # reject clinics that do not exist or were deleted
+    if get_live(db, Clinic, clinic_id) is None:
         raise HTTPException(
             status_code=404,
             detail="Clinic not found",
@@ -73,8 +74,9 @@ def update_admin_clinic_knowledge(
     db: DbSession,
     embedder: KnowledgeEmbedder,
 ) -> ClinicKnowledge:
-    # check the parent clinic before updating
-    if db.get(Clinic, clinic_id) is None:
+    # check the parent clinic before updating; a deleted one has nothing
+    # for the assistant to answer from
+    if get_live(db, Clinic, clinic_id) is None:
         raise HTTPException(
             status_code=404,
             detail="Clinic not found",

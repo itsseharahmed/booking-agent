@@ -3,7 +3,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Index, String, Text, func
+from sqlalchemy import Boolean, DateTime, Index, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from optometry.db.base import Base
@@ -17,10 +17,10 @@ class AppointmentService(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
+    # unique among services that still exist; see the index below
     name: Mapped[str] = mapped_column(
         String(150),
         nullable=False,
-        unique=True,
     )
 
     # one line, used when listing every service at once
@@ -52,10 +52,20 @@ class AppointmentService(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+    # set when a service with appointment history is deleted; it is gone
+    # everywhere, but past appointments still point at it
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     __table_args__ = (
+        # a deleted service frees its name for reuse
         Index(
             "uq_appointment_services_name_lower",
             func.lower(name),
             unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
         ),
     )

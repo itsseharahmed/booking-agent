@@ -63,7 +63,6 @@ class PasswordResetConfirm(BaseModel):
     password: str = Field(min_length=12, max_length=128)
 
 
-
 # handles a signed-in account holder changing their own password.
 class PasswordChange(BaseModel):
     model_config = ConfigDict(extra="forbid")

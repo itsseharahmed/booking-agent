@@ -23,6 +23,7 @@ Category = Literal[
     "clinic",
     "schedule",
     "optometrist",
+    "service",
     "invite",
 ]
 

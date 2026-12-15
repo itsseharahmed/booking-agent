@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAdminAuth } from "../auth/AdminAuthContext";
 import { useAdminAccess } from "../auth/useAdminAccess";
 import type { Clinic, Optometrist, OptometristClinic } from "../api/patient";
+import DeleteButton from "../components/DeleteButton";
+import { deleteRecord } from "../lib/deleteRecord";
 import "./AdminKnowledgePage.css";
 
 type Draft = {
@@ -226,6 +228,25 @@ export default function AdminOptometristsPage() {
     }
   }
 
+  async function remove(optometrist: Optometrist) {
+    if (busy) return;
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+
+    try {
+      await deleteRecord(adminFetch, `/optometrists/${optometrist.id}`);
+      setSelected(null);
+      await loadOptometrists();
+      setNotice(`Deleted ${optometrist.first_name} ${optometrist.last_name}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to delete.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function addOptometrist(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -305,8 +326,8 @@ export default function AdminOptometristsPage() {
 
       {access.failed && (
         <p className="error" role="alert">
-          Could not load your account details, so editing is turned off.
-          Reload the page to try again.
+          Could not load your account details, so editing is turned off. Reload
+          the page to try again.
         </p>
       )}
 
@@ -495,7 +516,17 @@ export default function AdminOptometristsPage() {
                           ? "Stop taking appointments"
                           : "Start taking appointments"}
                       </button>
+                      <DeleteButton
+                        name={`${selectedOptometrist.first_name} ${selectedOptometrist.last_name}`}
+                        disabled={busy}
+                        onConfirm={() => void remove(selectedOptometrist)}
+                      />
                     </div>
+                    <p>
+                      An optometrist with upcoming appointments cannot be
+                      deleted. Deleting removes their shifts and clinic
+                      assignments; past appointments keep their name.
+                    </p>
                   </form>
                 ) : (
                   <p>
@@ -505,8 +536,8 @@ export default function AdminOptometristsPage() {
                     {selectedOptometrist.is_active
                       ? "Taking appointments."
                       : "Not taking appointments."}{" "}
-                    Names, licences and availability are managed by the
-                    practice owner.
+                    Names, licences and availability are managed by the practice
+                    owner.
                   </p>
                 )}
 

@@ -1,5 +1,6 @@
 # Appointment service catalog API.
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -11,6 +12,8 @@ from sqlalchemy.orm import Session
 from optometry.auth.admin_dependencies import require_owner
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
+from optometry.catalog.deletion import DeletionBlocked, delete_service, get_live
+from optometry.db.models.admin import Admin
 from optometry.db.models.appointment_service import AppointmentService
 from optometry.db.session import get_db
 from optometry.knowledge.embeddings import Embedder
@@ -85,7 +88,9 @@ def list_services(
     db: DbSession,
     active_only: bool = False,
 ) -> list[AppointmentService]:
-    query = select(AppointmentService)
+    # deleted services are gone for everyone; only their past
+    # appointments still refer to them
+    query = select(AppointmentService).where(AppointmentService.deleted_at.is_(None))
 
     if active_only:
         query = query.where(AppointmentService.is_active.is_(True))
@@ -100,7 +105,7 @@ def get_service(
     service_id: int,
     db: DbSession,
 ) -> AppointmentService:
-    service = db.get(AppointmentService, service_id)
+    service = get_live(db, AppointmentService, service_id)
 
     if service is None:
         raise HTTPException(status_code=404, detail="Service not found")
@@ -121,7 +126,8 @@ def update_service(
     redis_client: RedisClient,
     embedder: ServiceEmbedder,
 ) -> AppointmentService:
-    service = db.get(AppointmentService, service_id)
+    # a deleted service cannot be edited or switched back on
+    service = get_live(db, AppointmentService, service_id)
 
     if service is None:
         raise HTTPException(status_code=404, detail="Service not found")
@@ -154,16 +160,16 @@ def update_service(
 @router.delete(
     "/{service_id}",
     status_code=204,
-    dependencies=[Depends(require_owner)],
 )
-# deletes the service record.
-def delete_service(
+# deletes a service with no upcoming appointments; owner only.
+def remove_service(
     service_id: int,
     db: DbSession,
     redis_client: RedisClient,
     embedder: ServiceEmbedder,
+    owner: Annotated[Admin, Depends(require_owner)],
 ) -> Response:
-    service = db.get(AppointmentService, service_id)
+    service = get_live(db, AppointmentService, service_id)
 
     if service is None:
         raise HTTPException(
@@ -172,14 +178,10 @@ def delete_service(
         )
 
     try:
-        with db.begin_nested():
-            db.delete(service)
-            db.flush()
-    except IntegrityError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail="Service has related appointments; deactivate it instead",
-        ) from exc
+        delete_service(db, service, admin=owner, now=datetime.now(UTC))
+    except DeletionBlocked as exc:
+        # nothing has been written when this is raised
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     db.commit()
 

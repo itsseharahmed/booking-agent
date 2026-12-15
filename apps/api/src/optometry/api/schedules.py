@@ -18,7 +18,10 @@ from optometry.audit.service import (
 from optometry.auth.admin_dependencies import ensure_clinic_access, get_current_admin
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
+from optometry.catalog.deletion import get_live
 from optometry.db.models.admin import Admin
+from optometry.db.models.clinic import Clinic
+from optometry.db.models.optometrist import Optometrist
 from optometry.db.models.optometrist_clinic import OptometristClinic
 from optometry.db.models.working_schedule import WorkingSchedule
 from optometry.db.session import get_db
@@ -38,6 +41,23 @@ router = APIRouter(prefix="/schedules", tags=["Schedules"])
 RedisClient = Annotated[Redis, Depends(get_shared_redis_client)]
 
 
+# the assignment, unless it is missing or either side has been deleted; a
+# deleted record can keep an assignment for its past appointments, but
+# must never get a new shift through it
+def _usable_assignment(
+    db: Session,
+    optometrist_id: int,
+    clinic_id: int,
+) -> OptometristClinic | None:
+    if get_live(db, Optometrist, optometrist_id) is None:
+        return None
+
+    if get_live(db, Clinic, clinic_id) is None:
+        return None
+
+    return db.get(OptometristClinic, (optometrist_id, clinic_id))
+
+
 @router.post(
     "",
     response_model=WorkingScheduleRead,
@@ -54,10 +74,7 @@ def create_schedule(
 
     ensure_clinic_access(db, admin, payload.clinic_id)
 
-    assignment = db.get(
-        OptometristClinic,
-        (payload.optometrist_id, payload.clinic_id),
-    )
+    assignment = _usable_assignment(db, payload.optometrist_id, payload.clinic_id)
 
     if assignment is None:
         raise HTTPException(
@@ -174,10 +191,7 @@ def update_schedule(
         )
 
     if new_clinic_id != schedule.clinic_id:
-        assignment = db.get(
-            OptometristClinic,
-            (schedule.optometrist_id, new_clinic_id),
-        )
+        assignment = _usable_assignment(db, schedule.optometrist_id, new_clinic_id)
 
         if assignment is None:
             raise HTTPException(

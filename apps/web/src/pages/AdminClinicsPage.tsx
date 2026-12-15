@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAdminAuth } from "../auth/AdminAuthContext";
 import { useAdminAccess } from "../auth/useAdminAccess";
 import type { Clinic } from "../api/patient";
+import DeleteButton from "../components/DeleteButton";
+import { deleteRecord } from "../lib/deleteRecord";
 import "./AdminKnowledgePage.css";
 
 type Details = {
@@ -259,6 +261,25 @@ export default function AdminClinicsPage() {
     }
   }
 
+  async function remove(clinic: Clinic) {
+    if (busy) return;
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+
+    try {
+      await deleteRecord(adminFetch, `/clinics/${clinic.id}`);
+      setSelected(null);
+      await loadClinics();
+      setNotice(`Deleted "${clinic.name}".`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to delete.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function addClinic(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -344,8 +365,8 @@ export default function AdminClinicsPage() {
 
       {access.failed && (
         <p className="error" role="alert">
-          Could not load your account details, so editing is turned off.
-          Reload the page to try again.
+          Could not load your account details, so editing is turned off. Reload
+          the page to try again.
         </p>
       )}
 
@@ -509,7 +530,17 @@ export default function AdminClinicsPage() {
                           ? "Close for bookings"
                           : "Open for bookings"}
                       </button>
+                      <DeleteButton
+                        name={selectedClinic.name}
+                        disabled={busy}
+                        onConfirm={() => void remove(selectedClinic)}
+                      />
                     </div>
+                    <p>
+                      A clinic with upcoming appointments cannot be deleted.
+                      Deleting removes its shifts, staff access and clinic
+                      information; past appointments keep its name.
+                    </p>
                   </div>
                 ) : (
                   <div className="admin-field">

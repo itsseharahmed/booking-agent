@@ -1,11 +1,11 @@
 # API endpoints for managing optometry clinic locations.
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from redis import Redis
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from optometry.audit.service import (
@@ -17,6 +17,7 @@ from optometry.audit.service import (
 from optometry.auth.admin_dependencies import require_clinic_access, require_owner
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
+from optometry.catalog.deletion import DeletionBlocked, delete_clinic, get_live
 from optometry.db.models.admin import ADMIN_ROLE_OWNER, Admin
 from optometry.db.models.clinic import Clinic
 from optometry.db.session import get_db
@@ -86,7 +87,9 @@ def list_clinics(
 ) -> list[Clinic]:
     """Return all clinics, optionally filtering for active locations."""
 
-    statement = select(Clinic)
+    # deleted clinics are gone for everyone; only their past appointments
+    # still refer to them
+    statement = select(Clinic).where(Clinic.deleted_at.is_(None))
 
     # exclude inactive clinics when requested.
     if active_only:
@@ -102,7 +105,7 @@ def list_clinics(
 # loads the clinic record.
 def get_clinic(clinic_id: int, db: DatabaseSession) -> Clinic:
     """Retrieve a clinic by ID or return a 404 response."""
-    clinic = db.get(Clinic, clinic_id)
+    clinic = get_live(db, Clinic, clinic_id)
 
     if clinic is None:
         raise HTTPException(
@@ -128,7 +131,7 @@ def update_clinic_appointment_price(
 ) -> Clinic:
     """Update the standard price for every appointment at a clinic."""
 
-    clinic = db.get(Clinic, clinic_id)
+    clinic = get_live(db, Clinic, clinic_id)
 
     if clinic is None:
         raise HTTPException(
@@ -188,7 +191,8 @@ def update_clinic(
             detail="Only the practice owner can open or close a clinic",
         )
 
-    clinic = db.get(Clinic, clinic_id)
+    # a deleted clinic cannot be edited or reopened
+    clinic = get_live(db, Clinic, clinic_id)
 
     if clinic is None:
         raise HTTPException(status_code=404, detail="Clinic not found")
@@ -215,41 +219,23 @@ def update_clinic(
     "/{clinic_id}",
     status_code=204,
 )
-# deletes the clinic record; owner only.
-def delete_clinic(
+# deletes a clinic with no upcoming appointments; owner only.
+def remove_clinic(
     clinic_id: int,
     db: DatabaseSession,
     redis_client: RedisClient,
     owner: Annotated[Admin, Depends(require_owner)],
 ) -> Response:
-    clinic = db.get(Clinic, clinic_id)
+    clinic = get_live(db, Clinic, clinic_id)
 
     if clinic is None:
         raise HTTPException(status_code=404, detail="Clinic not found")
 
-    # read before the row is gone
-    name = clinic.name
-
     try:
-        with db.begin_nested():
-            db.delete(clinic)
-            db.flush()
-    except IntegrityError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail="Clinic has related records; deactivate it instead",
-        ) from exc
-
-    record_event(
-        db,
-        actor=admin_actor(owner),
-        action="clinic.deleted",
-        entity_type="clinic",
-        entity_id=clinic_id,
-        clinic_id=clinic_id,
-        summary=f"Deleted clinic {name}",
-        details={"name": name},
-    )
+        delete_clinic(db, clinic, admin=owner, now=datetime.now(UTC))
+    except DeletionBlocked as exc:
+        # nothing has been written when this is raised
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     db.commit()
     # invalidate availability after the clinic change is committed

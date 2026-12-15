@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { useAdminAuth } from "../auth/AdminAuthContext";
+import DeleteButton from "../components/DeleteButton";
+import { deleteRecord } from "../lib/deleteRecord";
 import "./AdminKnowledgePage.css";
 
 type Service = {
@@ -152,6 +154,24 @@ export default function AdminServicesPage() {
     }
   }
 
+  async function remove(service: Service) {
+    if (busy) return;
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+
+    try {
+      await deleteRecord(adminFetch, `/services/${service.id}`);
+      await loadServices();
+      setNotice(`Deleted "${service.name}".`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to delete.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -200,7 +220,8 @@ export default function AdminServicesPage() {
           <p>
             The summary is the single line patients see when they ask what is
             offered. The description is given when they ask about one service.
-            Only active services can be booked.
+            Only active services can be booked. A service with upcoming
+            appointments cannot be deleted; past appointments keep its name.
           </p>
         </div>
       </header>
@@ -278,6 +299,11 @@ export default function AdminServicesPage() {
                 >
                   {service.is_active ? "Stop offering" : "Offer again"}
                 </button>
+                <DeleteButton
+                  name={service.name}
+                  disabled={busy}
+                  onConfirm={() => void remove(service)}
+                />
               </div>
             </div>
           ))}

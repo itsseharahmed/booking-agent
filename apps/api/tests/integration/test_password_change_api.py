@@ -156,9 +156,7 @@ def test_patient_other_devices_are_signed_out(device, patient) -> None:
     assert phone.post("/auth/refresh").status_code == 401
 
 
-def test_wrong_current_password_changes_nothing(
-    device, patient, test_session
-) -> None:
+def test_wrong_current_password_changes_nothing(device, patient, test_session) -> None:
     laptop = device()
     phone = device()
     headers = patient_in(laptop, patient)

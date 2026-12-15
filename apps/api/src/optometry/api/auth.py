@@ -320,7 +320,6 @@ def confirm_password_reset(
     return response
 
 
-
 @router.post(
     "/password",
     status_code=status.HTTP_204_NO_CONTENT,

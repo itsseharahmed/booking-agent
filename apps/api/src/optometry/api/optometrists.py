@@ -1,5 +1,6 @@
 # API endpoints for managing optometrists.
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -17,6 +18,11 @@ from optometry.auth.admin_dependencies import (
 )
 from optometry.cache.admin_invalidation import invalidate_admin_availability
 from optometry.cache.redis_client import get_shared_redis_client
+from optometry.catalog.deletion import (
+    DeletionBlocked,
+    delete_optometrist,
+    get_live,
+)
 from optometry.db.models.admin import Admin
 from optometry.db.models.clinic import Clinic
 from optometry.db.models.optometrist import Optometrist
@@ -75,7 +81,13 @@ def list_optometrists(
 ) -> list[Optometrist]:
     """Retrieve optometrists ordered by ID."""
 
-    statement = select(Optometrist).order_by(Optometrist.id)
+    # deleted optometrists are gone for everyone; only their past
+    # appointments still refer to them
+    statement = (
+        select(Optometrist)
+        .where(Optometrist.deleted_at.is_(None))
+        .order_by(Optometrist.id)
+    )
 
     return list(db.scalars(statement).all())
 
@@ -102,7 +114,7 @@ def assign_optometrist_to_clinic(
     # by a path dependency
     ensure_clinic_access(db, admin, payload.clinic_id)
 
-    optometrist = db.get(Optometrist, optometrist_id)
+    optometrist = get_live(db, Optometrist, optometrist_id)
 
     if optometrist is None:
         raise HTTPException(
@@ -110,7 +122,7 @@ def assign_optometrist_to_clinic(
             detail="Optometrist not found",
         )
 
-    clinic = db.get(Clinic, payload.clinic_id)
+    clinic = get_live(db, Clinic, payload.clinic_id)
 
     if clinic is None:
         raise HTTPException(
@@ -161,7 +173,7 @@ def list_optometrist_clinics(
 ) -> list[OptometristClinic]:
     """Return every clinic assignment for this optometrist."""
 
-    optometrist = db.get(Optometrist, optometrist_id)
+    optometrist = get_live(db, Optometrist, optometrist_id)
 
     if optometrist is None:
         raise HTTPException(
@@ -169,9 +181,15 @@ def list_optometrist_clinics(
             detail="Optometrist not found",
         )
 
+    # an assignment to a deleted clinic can survive for its history, but
+    # it is not one to show
     statement = (
         select(OptometristClinic)
-        .where(OptometristClinic.optometrist_id == optometrist_id)
+        .join(Clinic, Clinic.id == OptometristClinic.clinic_id)
+        .where(
+            OptometristClinic.optometrist_id == optometrist_id,
+            Clinic.deleted_at.is_(None),
+        )
         .order_by(OptometristClinic.clinic_id)
     )
 
@@ -236,7 +254,8 @@ def update_optometrist(
     redis_client: RedisClient,
     owner: Annotated[Admin, Depends(require_owner)],
 ) -> Optometrist:
-    optometrist = db.get(Optometrist, optometrist_id)
+    # a deleted optometrist cannot be edited or switched back on
+    optometrist = get_live(db, Optometrist, optometrist_id)
 
     if optometrist is None:
         raise HTTPException(status_code=404, detail="Optometrist not found")
@@ -274,26 +293,24 @@ def update_optometrist(
 @router.delete(
     "/{optometrist_id}",
     status_code=204,
-    dependencies=[Depends(require_owner)],
 )
-# deletes the optometrist record.
-def delete_optometrist(
-    optometrist_id: int, db: DbSession, redis_client: RedisClient
+# deletes an optometrist with no upcoming appointments; owner only.
+def remove_optometrist(
+    optometrist_id: int,
+    db: DbSession,
+    redis_client: RedisClient,
+    owner: Annotated[Admin, Depends(require_owner)],
 ) -> Response:
-    optometrist = db.get(Optometrist, optometrist_id)
+    optometrist = get_live(db, Optometrist, optometrist_id)
 
     if optometrist is None:
         raise HTTPException(status_code=404, detail="Optometrist not found")
 
     try:
-        with db.begin_nested():
-            db.delete(optometrist)
-            db.flush()
-    except IntegrityError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail="Optometrist has related records; deactivate instead",
-        ) from exc
+        delete_optometrist(db, optometrist, admin=owner, now=datetime.now(UTC))
+    except DeletionBlocked as exc:
+        # nothing has been written when this is raised
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     db.commit()
     # invalidate availability for the affected optometrist

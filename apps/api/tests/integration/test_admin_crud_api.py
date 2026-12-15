@@ -145,25 +145,28 @@ def test_delete_unassigned_clinic(
     assert test_session.get(Clinic, clinic_id) is None
 
 
-# checks that delete assigned clinic rejected works as expected.
-def test_delete_assigned_clinic_rejected(
+# an assignment is setup, not a booking: it is removed with the clinic
+def test_delete_assigned_clinic_removes_the_assignment(
     client: TestClient,
     clinic: Clinic,
     optometrist: Optometrist,
     test_session: Session,
 ) -> None:
+    clinic_id = clinic.id
     test_session.add(
         OptometristClinic(
-            clinic_id=clinic.id,
+            clinic_id=clinic_id,
             optometrist_id=optometrist.id,
         )
     )
     test_session.flush()
 
-    response = client.delete(f"/clinics/{clinic.id}")
+    response = client.delete(f"/clinics/{clinic_id}")
 
-    assert response.status_code == 409
-    assert test_session.get(Clinic, clinic.id) is not None
+    assert response.status_code == 204
+    test_session.expire_all()
+    assert test_session.get(Clinic, clinic_id) is None
+    assert test_session.get(OptometristClinic, (optometrist.id, clinic_id)) is None
 
 
 # checks that update missing clinic works as expected.
@@ -270,25 +273,28 @@ def test_delete_unassigned_optometrist(
     assert test_session.get(Optometrist, optometrist_id) is None
 
 
-# checks that delete assigned optometrist rejected works as expected.
-def test_delete_assigned_optometrist_rejected(
+# an assignment is setup, not a booking: it is removed with the doctor
+def test_delete_assigned_optometrist_removes_the_assignment(
     client: TestClient,
     clinic: Clinic,
     optometrist: Optometrist,
     test_session: Session,
 ) -> None:
+    optometrist_id = optometrist.id
     test_session.add(
         OptometristClinic(
             clinic_id=clinic.id,
-            optometrist_id=optometrist.id,
+            optometrist_id=optometrist_id,
         )
     )
     test_session.flush()
 
-    response = client.delete(f"/optometrists/{optometrist.id}")
+    response = client.delete(f"/optometrists/{optometrist_id}")
 
-    assert response.status_code == 409
-    assert test_session.get(Optometrist, optometrist.id) is not None
+    assert response.status_code == 204
+    test_session.expire_all()
+    assert test_session.get(Optometrist, optometrist_id) is None
+    assert test_session.get(OptometristClinic, (optometrist_id, clinic.id)) is None
 
 
 # checks that update missing optometrist works as expected.

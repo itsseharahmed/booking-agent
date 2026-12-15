@@ -235,7 +235,6 @@ def describe_changes(changes: dict[str, dict[str, Any]]) -> str:
     )
 
 
-
 # monday = 0, as in working_schedules
 DAY_NAMES = (
     "Monday",
