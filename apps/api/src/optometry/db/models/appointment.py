@@ -14,6 +14,7 @@ from sqlalchemy import (
     Numeric,
     String,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -64,6 +65,13 @@ class Appointment(Base):
             "optometrist_id",
             "start_at",
         ),
+        # only appointments still waiting for a reminder, so the check
+        # stays fast however many past appointments pile up
+        Index(
+            "ix_appointments_reminder_due",
+            "start_at",
+            postgresql_where=text("status = 'booked' AND reminder_sent_at IS NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -113,6 +121,13 @@ class Appointment(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+    )
+
+    # when the reminder email was claimed for sending; null until then, and
+    # reset to null if the send fails so the next run tries again
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     updated_at: Mapped[datetime] = mapped_column(

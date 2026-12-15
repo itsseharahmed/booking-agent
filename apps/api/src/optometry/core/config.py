@@ -91,6 +91,7 @@ def get_resend_api_key() -> str | None:
     """
     return os.getenv("RESEND_API_KEY") or None
 
+
 # which email provider sends mail: "smtp", "resend" or "log"; None when
 # unset, which keeps the original rule (Resend if a key exists, else log)
 def get_email_provider() -> str | None:
@@ -134,6 +135,7 @@ def get_smtp_username() -> str | None:
 # for Gmail this is an app password, never the account password
 def get_smtp_password() -> str | None:
     return os.getenv("SMTP_PASSWORD") or None
+
 
 # loads the address outgoing email is sent from.
 def get_email_from_address() -> str:
@@ -191,3 +193,25 @@ def get_cors_allowed_origins() -> list[str]:
     raw = os.getenv("CORS_ALLOWED_ORIGINS", "")
 
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+# whether this process sends appointment reminder emails on a timer
+def get_reminders_enabled() -> bool:
+    return os.getenv("REMINDERS_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+
+
+# how often the reminder check runs; at least a minute
+def get_reminder_interval_seconds() -> int:
+    raw = os.getenv("REMINDER_INTERVAL_SECONDS", "").strip() or "900"
+
+    try:
+        seconds = int(raw)
+    except ValueError as exc:
+        raise RuntimeError(
+            f"REMINDER_INTERVAL_SECONDS must be a number, not {raw!r}"
+        ) from exc
+
+    if seconds < 60:
+        raise RuntimeError("REMINDER_INTERVAL_SECONDS must be at least 60")
+
+    return seconds

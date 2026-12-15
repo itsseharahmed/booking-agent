@@ -8,6 +8,7 @@ import type {
   Optometrist,
   WorkingSchedule,
 } from "../api/patient";
+import { emailNote, readEmailStatus } from "../lib/emailStatus";
 import { formatPhone } from "../lib/phone";
 import "./AdminKnowledgePage.css";
 import "./AdminFrontDeskPage.css";
@@ -344,12 +345,15 @@ export default function AdminFrontDeskPage() {
 
       const doctor = doctors.find((item) => item.id === Number(optometristId));
       const clinic = clinics.find((item) => item.id === Number(clinicId));
+      // tells the desk whether to read the details out on the phone
+      const note = emailNote("booking", await readEmailStatus(response));
 
       setNotice(
         `Booked ${patient.first_name} ${patient.last_name} on ` +
           `${formatDay(slot.start)} at ${formatTime(slot.start)}` +
           `${doctor ? ` with ${doctor.first_name} ${doctor.last_name}` : ""}` +
-          `${clinic ? ` at ${clinic.name}` : ""}.`,
+          `${clinic ? ` at ${clinic.name}` : ""}.` +
+          `${note ? ` ${note}` : ""}`,
       );
 
       // start the next call from a clean slate, so the next booking can
@@ -407,8 +411,8 @@ export default function AdminFrontDeskPage() {
 
       {access.failed && (
         <p className="error" role="alert">
-          Could not load your account details, so booking is turned off.
-          Reload the page to try again.
+          Could not load your account details, so booking is turned off. Reload
+          the page to try again.
         </p>
       )}
 

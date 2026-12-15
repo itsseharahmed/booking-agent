@@ -72,6 +72,7 @@ function respond(status: number, body: unknown) {
 
 let appointments: ReturnType<typeof entry>[];
 let cancelStatus: number;
+let emailStatus: string;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -91,13 +92,16 @@ beforeEach(() => {
     }),
   ];
   cancelStatus = 200;
+  emailStatus = "sent";
 
   mockAdminFetch.mockImplementation(
     async (path: string, init?: RequestInit) => {
       if (path === "/clinics?active_only=false") return respond(200, clinics);
 
       if (path.startsWith("/admin/appointments?")) {
-        const clinicId = Number(new URLSearchParams(path.split("?")[1]).get("clinic_id"));
+        const clinicId = Number(
+          new URLSearchParams(path.split("?")[1]).get("clinic_id"),
+        );
         const clinic = clinics.find((item) => item.id === clinicId);
 
         return respond(200, {
@@ -115,7 +119,7 @@ beforeEach(() => {
           );
         }
 
-        return respond(cancelStatus, {});
+        return respond(cancelStatus, { email_status: emailStatus });
       }
 
       return respond(404, {});
@@ -175,6 +179,26 @@ describe("Admin appointments", () => {
     await waitFor(() => {
       expect(screen.getByText("Cancelled")).toBeInTheDocument();
     });
+  });
+
+  it.each([
+    ["sent", "The patient was emailed."],
+    ["no_email", "No email on file. Let the patient know."],
+    [
+      "failed",
+      "The cancellation email could not be sent. Let the patient know.",
+    ],
+  ])("tells the desk when the email was %s", async (status, note) => {
+    emailStatus = status;
+
+    render(<AdminBookingsPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Cancel Amina Khan/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm cancel" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(note);
   });
 
   it("explains a refused cancellation", async () => {

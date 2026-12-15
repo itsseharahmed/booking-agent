@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAdminAuth } from "../auth/AdminAuthContext";
 import { useAdminAccess } from "../auth/useAdminAccess";
 import type { Clinic } from "../api/patient";
+import { emailNote, readEmailStatus } from "../lib/emailStatus";
 import { formatPhone } from "../lib/phone";
 import "./AdminKnowledgePage.css";
 import "./AdminBookingsPage.css";
@@ -191,9 +192,12 @@ export default function AdminBookingsPage() {
       const name = entry.patient
         ? `${entry.patient.first_name} ${entry.patient.last_name}`
         : "the patient";
+      // tells the desk whether it still needs to call the patient
+      const note = emailNote("cancellation", await readEmailStatus(response));
 
       setNotice(
-        `Cancelled ${name}'s appointment at ${formatTime(entry.start_at)}.`,
+        `Cancelled ${name}'s appointment at ${formatTime(entry.start_at)}.` +
+          `${note ? ` ${note}` : ""}`,
       );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to cancel.");
@@ -209,7 +213,9 @@ export default function AdminBookingsPage() {
     }
   }
 
-  const booked = sheet?.appointments.filter((entry) => entry.status === "booked");
+  const booked = sheet?.appointments.filter(
+    (entry) => entry.status === "booked",
+  );
 
   return (
     <main className="admin-page day-sheet">
@@ -358,7 +364,9 @@ export default function AdminBookingsPage() {
                           <td>{formatPhone(entry.patient?.phone ?? null)}</td>
                           <td>{entry.optometrist_name}</td>
                           <td>{entry.service_name}</td>
-                          <td>{entry.booked_by_staff ? "Front desk" : "Online"}</td>
+                          <td>
+                            {entry.booked_by_staff ? "Front desk" : "Online"}
+                          </td>
                           <td className="day-sheet-actions">
                             {entry.status === "cancelled" ? (
                               "Cancelled"

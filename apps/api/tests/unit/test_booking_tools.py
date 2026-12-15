@@ -47,6 +47,10 @@ def test_fetch_book_appointment() -> None:
         patch(
             "optometry.agent.tools.booking.invalidate_availability"
         ) as mock_invalidate,
+        patch(
+            "optometry.agent.tools.booking.send_booking_confirmation",
+            return_value="sent",
+        ) as mock_email,
     ):
         result = fetch_book_appointment(
             db=db,
@@ -62,7 +66,10 @@ def test_fetch_book_appointment() -> None:
     assert result["appointment_id"] == 42
     assert result["status"] == "booked"
     assert result["appointment_price"] == "95.00"
+    assert result["email_status"] == "sent"
     assert mock_create.call_args.kwargs["patient_id"] == 7
+    # emailed about the appointment that was actually booked
+    assert mock_email.call_args.args == (db, appointment)
 
     mock_invalidate.assert_called_once_with(
         client=redis_client,
@@ -84,6 +91,7 @@ def test_fetch_book_appointment_conflict() -> None:
         patch(
             "optometry.agent.tools.booking.invalidate_availability"
         ) as mock_invalidate,
+        patch("optometry.agent.tools.booking.send_booking_confirmation") as mock_email,
     ):
         result = fetch_book_appointment(
             db=MagicMock(),
@@ -101,6 +109,8 @@ def test_fetch_book_appointment_conflict() -> None:
         "status_code": 409,
     }
     mock_invalidate.assert_not_called()
+    # nothing was booked, so nothing is emailed
+    mock_email.assert_not_called()
 
 
 # checks confirmation token is required

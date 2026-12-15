@@ -55,6 +55,10 @@ def test_fetch_cancel_appointment() -> None:
         patch(
             "optometry.agent.tools.cancellation.invalidate_availability"
         ) as mock_invalidate,
+        patch(
+            "optometry.agent.tools.cancellation.send_cancellation_notice",
+            return_value="sent",
+        ) as mock_email,
     ):
         result = fetch_cancel_appointment(
             db=db,
@@ -90,7 +94,9 @@ def test_fetch_cancel_appointment() -> None:
         "start_time": "10:00 AM",
         "status": "cancelled",
         "cancelled_at": now.isoformat(),
+        "email_status": "sent",
     }
+    assert mock_email.call_args.args == (db, appointment)
 
 
 # checks appointment ownership errors

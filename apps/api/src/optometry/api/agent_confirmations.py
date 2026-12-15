@@ -30,6 +30,7 @@ from optometry.booking.service import get_appointment
 from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
+from optometry.notifications.email import EmailSender, get_email_sender
 
 router = APIRouter(
     prefix="/agent/confirmations",
@@ -48,6 +49,7 @@ def get_confirmation_redis() -> Redis:
 
 
 RedisClient = Annotated[Redis, Depends(get_confirmation_redis)]
+Mailer = Annotated[EmailSender, Depends(get_email_sender)]
 
 
 class BookingConfirmationRequest(BaseModel):
@@ -217,6 +219,7 @@ def execute_confirmed_booking(
     db: DbSession,
     patient: CurrentPatient,
     redis_client: RedisClient,
+    email_sender: Mailer,
 ) -> dict[str, Any]:
     try:
         approved = consume_confirmation(
@@ -247,6 +250,7 @@ def execute_confirmed_booking(
         now=datetime.now(UTC),
         redis_client=redis_client,
         expected_price=approved.appointment_price,
+        email_sender=email_sender,
     )
 
     if "error" in result:
@@ -265,6 +269,7 @@ def execute_confirmed_cancellation(
     db: DbSession,
     patient: CurrentPatient,
     redis_client: RedisClient,
+    email_sender: Mailer,
 ) -> dict[str, Any]:
     try:
         approved = consume_confirmation(
@@ -291,6 +296,7 @@ def execute_confirmed_cancellation(
         appointment_id=approved.appointment_id,
         now=datetime.now(UTC),
         redis_client=redis_client,
+        email_sender=email_sender,
     )
 
     if "error" in result:

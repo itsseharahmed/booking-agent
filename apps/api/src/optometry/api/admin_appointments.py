@@ -21,7 +21,12 @@ from optometry.db.models.clinic import Clinic
 from optometry.db.models.optometrist import Optometrist
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
-from optometry.schemas.appointment import AppointmentCreate, AppointmentRead
+from optometry.notifications.appointments import (
+    send_booking_confirmation,
+    send_cancellation_notice,
+)
+from optometry.notifications.email import EmailSender, get_email_sender
+from optometry.schemas.appointment import AppointmentCreate, StaffAppointmentResult
 from optometry.schemas.day_sheet import DaySheet, DaySheetEntry, DaySheetPatient
 from optometry.schemas.front_desk import StaffAppointmentCreate
 
@@ -31,13 +36,14 @@ router = APIRouter(prefix="/admin/appointments", tags=["admin-appointments"])
 
 DbSession = Annotated[Session, Depends(get_db)]
 RedisClient = Annotated[Redis, Depends(get_shared_redis_client)]
+Mailer = Annotated[EmailSender, Depends(get_email_sender)]
 
 TORONTO = ZoneInfo("America/Toronto")
 
 
 @router.post(
     "",
-    response_model=AppointmentRead,
+    response_model=StaffAppointmentResult,
     status_code=status.HTTP_201_CREATED,
 )
 # books an appointment for a patient, at a clinic this admin manages.
@@ -46,7 +52,8 @@ def create_staff_booking(
     db: DbSession,
     redis_client: RedisClient,
     admin: Annotated[Admin, Depends(get_current_admin)],
-) -> Appointment:
+    email_sender: Mailer,
+) -> StaffAppointmentResult:
     """Uses the same booking rules as a patient booking online.
 
     The slot, price and clash checks all live in create_appointment, so
@@ -86,7 +93,11 @@ def create_staff_booking(
         patient.id,
     )
 
-    return appointment
+    # the front desk sees whether the patient was emailed, so it knows
+    # whether to tell them the details on the phone
+    email_status = send_booking_confirmation(db, appointment, sender=email_sender)
+
+    return StaffAppointmentResult.build(appointment, email_status)
 
 
 @router.get("", response_model=DaySheet)
@@ -164,14 +175,15 @@ def get_day_sheet(
     )
 
 
-@router.post("/{appointment_id}/cancel", response_model=AppointmentRead)
+@router.post("/{appointment_id}/cancel", response_model=StaffAppointmentResult)
 # cancels a booking at a clinic this admin manages.
 def cancel_staff_booking(
     appointment_id: int,
     db: DbSession,
     redis_client: RedisClient,
     admin: Annotated[Admin, Depends(get_current_admin)],
-) -> Appointment:
+    email_sender: Mailer,
+) -> StaffAppointmentResult:
     existing = db.get(Appointment, appointment_id)
 
     if existing is None:
@@ -198,4 +210,6 @@ def cancel_staff_booking(
 
     logger.info("Admin %s cancelled appointment %s", admin.id, appointment.id)
 
-    return appointment
+    email_status = send_cancellation_notice(db, appointment, sender=email_sender)
+
+    return StaffAppointmentResult.build(appointment, email_status)

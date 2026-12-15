@@ -20,6 +20,11 @@ from optometry.cache.redis_client import get_shared_redis_client
 from optometry.db.models.appointment import Appointment
 from optometry.db.models.patient import Patient
 from optometry.db.session import get_db
+from optometry.notifications.appointments import (
+    send_booking_confirmation,
+    send_cancellation_notice,
+)
+from optometry.notifications.email import EmailSender, get_email_sender
 from optometry.schemas.appointment import (
     AppointmentCreate,
     AppointmentRead,
@@ -44,6 +49,9 @@ def get_redis_client() -> Redis:
 
 
 RedisClient = Annotated[Redis, Depends(get_redis_client)]
+
+# swapped for a fake in tests, so no test ever sends a real email
+Mailer = Annotated[EmailSender, Depends(get_email_sender)]
 TORONTO = ZoneInfo("America/Toronto")
 
 
@@ -57,6 +65,7 @@ def create_booking(
     db: DbSession,
     patient: CurrentPatient,
     redis_client: RedisClient,
+    email_sender: Mailer,
 ) -> Appointment:
     # create and commit the appointment before invalidating availability
     appointment = create_appointment(
@@ -72,6 +81,9 @@ def create_booking(
         optometrist_id=appointment.optometrist_id,
         appointment_date=appointment.start_at.astimezone(TORONTO).date(),
     )
+
+    # after the commit; a failed email is logged and never undoes it
+    send_booking_confirmation(db, appointment, sender=email_sender)
 
     return appointment
 
@@ -122,6 +134,7 @@ def cancel_booking(
     db: DbSession,
     patient: CurrentPatient,
     redis_client: RedisClient,
+    email_sender: Mailer,
 ) -> Appointment:
     # commit the cancellation before invalidating availability
     appointment = cancel_appointment(
@@ -137,5 +150,7 @@ def cancel_booking(
         optometrist_id=appointment.optometrist_id,
         appointment_date=appointment.start_at.astimezone(TORONTO).date(),
     )
+
+    send_cancellation_notice(db, appointment, sender=email_sender)
 
     return appointment

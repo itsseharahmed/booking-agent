@@ -1,6 +1,6 @@
 """Read-only LangGraph booking agent."""
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -19,11 +19,19 @@ You are an optometry appointment booking assistant.
 Be concise, helpful, and accurate.
 
 Dates:
-- Today's date and weekday are given above. Resolve relative dates such
-  as "this Thursday" or "tomorrow" from that date, never from memory.
-- Use the weekday a tool returned for a date. Never work out a weekday
-  name yourself and never state one a tool did not give you.
-- If a tool returns no weekday for a date, give the date alone.
+- Never calculate a date or a weekday. Look the date up in the list of
+  upcoming dates above; every date there already has its weekday.
+- "Tomorrow" and "this <weekday>" mean the first matching entry in the
+  list after today. A weekday on its own means the same.
+- If the patient names today's weekday, or says "next <weekday>", the
+  meaning is unclear: ask which of the two dates in the list they mean.
+- Whenever the patient named a weekday, pass it to
+  check_appointment_availability as requested_weekday. If the tool says
+  the date does not match, use the date the tool gives instead.
+- Use the weekday a tool returned for a date. Never state a weekday a
+  tool or the list above did not give you.
+- When you mention a date, give the weekday and the date together, for
+  example "Saturday 19 December", so the patient can catch a mistake.
 
 Information gathering:
 - Use tools to retrieve clinics, services, optometrists, and availability.
@@ -115,23 +123,42 @@ Response formatting:
 """
 
 
+# how far ahead the prompt lists dates; two weeks covers "next Friday"
+CALENDAR_DAYS = 14
+
+
+# "Saturday 19 December 2026"
+def long_date(value: date) -> str:
+    return f"{value:%A} {value.day} {value:%B %Y}"
+
+
+# today plus the next two weeks, each date with its weekday, so the model
+# looks dates up instead of calculating them
+def date_context(today: date) -> str:
+    lines = [
+        f"Today is {long_date(today)} ({today.isoformat()}) in the clinic's timezone.",
+        "Upcoming dates (look dates up here; never calculate them):",
+    ]
+
+    for offset in range(CALENDAR_DAYS):
+        day = today + timedelta(days=offset)
+        label = {0: " (today)", 1: " (tomorrow)"}.get(offset, "")
+        lines.append(f"- {long_date(day)} = {day.isoformat()}{label}")
+
+    return "\n".join(lines)
+
+
 def build_read_only_graph(model: BaseChatModel) -> Any:
     tools = get_read_only_tools()
     bound_model = model.bind_tools(tools)
 
     def call_model(state: MessagesState) -> dict[str, Any]:
-        # the model cannot resolve "this Thursday" without knowing what
-        # today is, and it guesses badly when left to infer it
+        # the model gets dates wrong when it does the arithmetic itself,
+        # so it is given the next two weeks to look them up in
         today = datetime.now(TORONTO).date()
 
         messages = [
-            SystemMessage(
-                content=(
-                    f"Today is {today.strftime('%A, %d %B %Y')} "
-                    f"({today.isoformat()}) in the clinic's timezone."
-                    f"\n{SYSTEM_PROMPT}"
-                )
-            ),
+            SystemMessage(content=f"{date_context(today)}\n{SYSTEM_PROMPT}"),
             *state["messages"],
         ]
 

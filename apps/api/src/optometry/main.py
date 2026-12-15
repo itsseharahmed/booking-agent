@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -22,8 +25,33 @@ from optometry.api.optometrists import router as optometrists_router
 from optometry.api.schedules import router as schedules_router
 from optometry.api.services import router as services_router
 from optometry.api.system import router as system_router
-from optometry.core.config import get_cors_allowed_origins
+from optometry.core.config import (
+    get_cors_allowed_origins,
+    get_reminder_interval_seconds,
+    get_reminders_enabled,
+)
 from optometry.core.logging import configure_logging
+from optometry.notifications.reminders import ReminderWorker, RunOnce
+
+
+# starts the reminder timer with the app, when it is switched on, and
+# stops it cleanly on shutdown
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    worker: ReminderWorker | None = None
+
+    if get_reminders_enabled():
+        worker = ReminderWorker(
+            interval_seconds=get_reminder_interval_seconds(),
+            run_once=RunOnce(),
+        )
+        worker.start()
+
+    try:
+        yield
+    finally:
+        if worker is not None:
+            worker.stop()
 
 
 # builds the api application.
@@ -36,6 +64,7 @@ def create_app() -> FastAPI:
         title="Optometry Booking Agent",
         version="0.1.0",
         description="API for multi-location optometry bookings",
+        lifespan=lifespan,
     )
 
     # browsers may call the api directly only from configured origins

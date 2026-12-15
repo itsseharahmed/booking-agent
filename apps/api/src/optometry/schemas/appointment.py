@@ -34,3 +34,18 @@ class AppointmentRead(BaseModel):
     cancelled_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+# what happened to the patient's email after a booking or cancellation
+EmailStatus = Literal["sent", "failed", "no_email"]
+
+
+# a front desk booking or cancellation, plus whether the patient was told
+class StaffAppointmentResult(AppointmentRead):
+    email_status: EmailStatus
+
+    @classmethod
+    def build(cls, appointment: object, email_status: str) -> "StaffAppointmentResult":
+        base = AppointmentRead.model_validate(appointment).model_dump()
+
+        return cls.model_validate({**base, "email_status": email_status})

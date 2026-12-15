@@ -34,7 +34,12 @@ afterEach(() => {
 
 const havenview = { id: 1, name: "HavenView Optics", is_active: true };
 const lawrence = { id: 2, name: "Lawrence Optical", is_active: true };
-const shaikh = { id: 7, first_name: "Shahina", last_name: "Shaikh", is_active: true };
+const shaikh = {
+  id: 7,
+  first_name: "Shahina",
+  last_name: "Shaikh",
+  is_active: true,
+};
 const exam = { id: 3, name: "Eye exam" };
 
 const amina = {
@@ -61,10 +66,12 @@ function respond(status: number, body: unknown) {
 }
 
 let bookingStatus: number;
+let emailStatus: string | undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
   bookingStatus = 201;
+  emailStatus = "sent";
 
   mockAdminFetch.mockImplementation(
     async (path: string, init?: RequestInit) => {
@@ -88,7 +95,7 @@ beforeEach(() => {
       }
 
       if (path === "/admin/appointments" && init?.method === "POST") {
-        return respond(bookingStatus, { id: 99 });
+        return respond(bookingStatus, { id: 99, email_status: emailStatus });
       }
 
       return respond(404, {});
@@ -197,6 +204,42 @@ describe("Front desk", () => {
     );
     // the next booking starts from search, never from the last patient
     expect(screen.getByLabelText("Name or phone number")).toHaveValue("");
+  });
+
+  it.each([
+    ["sent", "A confirmation was emailed to the patient."],
+    ["no_email", "No email on file. Give the patient the details now."],
+    [
+      "failed",
+      "The confirmation email could not be sent. Give the patient the details now.",
+    ],
+  ])("tells the desk when the email was %s", async (status, note) => {
+    emailStatus = status;
+
+    render(<AdminFrontDeskPage />);
+
+    await choosePatient();
+    await chooseAppointment();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Book 9:00 a\.m\./ }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(note);
+  });
+
+  it("still confirms the booking when the server says nothing about email", async () => {
+    emailStatus = undefined;
+
+    render(<AdminFrontDeskPage />);
+
+    await choosePatient();
+    await chooseAppointment();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Book 9:00 a\.m\./ }));
+
+    const notice = await screen.findByRole("status");
+
+    expect(notice).toHaveTextContent(/Booked Amina Khan/);
+    expect(notice).not.toHaveTextContent(/email/i);
   });
 
   it("explains a time taken while on the phone", async () => {

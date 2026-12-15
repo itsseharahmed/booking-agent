@@ -16,6 +16,8 @@ from optometry.booking.service import cancel_appointment
 from optometry.cache.availability_cache import invalidate_availability
 from optometry.cache.redis_client import create_redis_client
 from optometry.db.session import SessionLocal
+from optometry.notifications.appointments import send_cancellation_notice
+from optometry.notifications.email import EmailSender, get_email_sender
 
 TORONTO = ZoneInfo("America/Toronto")
 
@@ -27,6 +29,9 @@ def fetch_cancel_appointment(
     appointment_id: int,
     now: datetime,
     redis_client: Redis | None = None,
+    # the API passes its own; the chat tool, outside a request, uses the
+    # configured one
+    email_sender: EmailSender | None = None,
 ) -> dict[str, Any]:
     try:
         appointment = cancel_appointment(
@@ -46,6 +51,13 @@ def fetch_cancel_appointment(
             appointment_date=appointment.start_at.astimezone(TORONTO).date(),
         )
 
+    # after the commit; a failed email is logged and never undoes it
+    email_status = send_cancellation_notice(
+        db,
+        appointment,
+        sender=email_sender if email_sender is not None else get_email_sender(),
+    )
+
     return {
         "appointment_id": appointment.id,
         # names so the model has something to say other than an id
@@ -64,6 +76,8 @@ def fetch_cancel_appointment(
             if appointment.cancelled_at is not None
             else None
         ),
+        # lets the assistant say whether the patient was emailed
+        "email_status": email_status,
     }
 
 
