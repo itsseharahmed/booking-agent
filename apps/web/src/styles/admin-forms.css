@@ -1,0 +1,301 @@
+
+/* Shared presentation styles for protected admin pages.
+   Keep markup, validation, API handlers and submit behavior untouched. */
+
+.site-workspace {
+  --admin-primary: #243630;
+  --admin-primary-hover: #3a5146;
+  --admin-border: #dfe4dc;
+  --admin-border-strong: #cbd5cc;
+  --admin-muted: #77847a;
+  --admin-surface: #ffffff;
+  --admin-focus: rgba(36, 54, 48, 0.13);
+}
+
+.site-workspace .admin-clinic-list,
+.site-workspace .admin-editor {
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(36, 54, 48, 0.055);
+}
+
+.site-workspace .admin-header {
+  margin-bottom: 34px;
+}
+
+.site-workspace .admin-header p,
+.site-workspace .admin-editor > p {
+  color: var(--admin-muted);
+}
+
+.site-workspace .admin-header button,
+.site-workspace .admin-clinic-list button,
+.site-workspace .admin-topic-actions button {
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.site-workspace .admin-header button:hover,
+.site-workspace .admin-clinic-list button:hover:not(:disabled),
+.site-workspace .admin-topic-actions button:hover:not(:disabled) {
+  border-color: var(--admin-border-strong);
+  box-shadow: 0 4px 14px rgba(36, 54, 48, 0.08);
+}
+
+.site-workspace .admin-field {
+  margin: 20px 0;
+}
+
+.site-workspace .admin-field label {
+  color: #526158;
+  letter-spacing: 0.01em;
+}
+
+.site-workspace .admin-field input:not([type="checkbox"]),
+.site-workspace .admin-field select,
+.site-workspace .admin-field textarea,
+.site-workspace .activity-controls select,
+.site-workspace .day-sheet-controls input,
+.site-workspace .day-sheet-controls select {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
+  background: #fbfcfa;
+  color: var(--admin-primary);
+  font: inherit;
+  font-size: 14px;
+  padding: 11px 13px;
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.site-workspace .admin-field input:not([type="checkbox"]),
+.site-workspace .admin-field select,
+.site-workspace .admin-field textarea {
+  margin-bottom: 13px;
+}
+
+.site-workspace .admin-field input:not([type="checkbox"]) {
+  width: 100%;
+}
+
+.site-workspace .admin-field textarea,
+.site-workspace .activity-controls select,
+.site-workspace .day-sheet-controls input,
+.site-workspace .day-sheet-controls select {
+  line-height: 1.55;
+}
+
+.site-workspace .admin-field textarea {
+  min-height: 112px;
+}
+
+.site-workspace .admin-field input:not([type="checkbox"]):focus,
+.site-workspace .admin-field select:focus,
+.site-workspace .admin-field textarea:focus,
+.site-workspace .activity-controls select:focus,
+.site-workspace .day-sheet-controls input:focus,
+.site-workspace .day-sheet-controls select:focus {
+  border-color: #82978b;
+  background: var(--admin-surface);
+  box-shadow: 0 0 0 3px var(--admin-focus);
+}
+
+.site-workspace .admin-field input:disabled,
+.site-workspace .admin-field select:disabled,
+.site-workspace .admin-field textarea:disabled,
+.site-workspace .activity-controls select:disabled,
+.site-workspace .day-sheet-controls input:disabled,
+.site-workspace .day-sheet-controls select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  background: #f1f3ef;
+}
+
+.site-workspace .admin-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--admin-primary);
+}
+
+.site-workspace .admin-editor > h2,
+.site-workspace .admin-placeholder h2 {
+  margin-bottom: 14px;
+}
+
+.site-workspace .admin-editor > h2:not(:first-child) {
+  margin-top: 34px;
+  padding-top: 24px;
+  border-top: 1px solid #edf0ea;
+}
+
+.site-workspace .team-clinics legend {
+  color: #526158;
+  letter-spacing: 0.01em;
+}
+
+.site-workspace .team-clinics label {
+  padding: 7px 0;
+}
+
+.site-workspace .admin-save {
+  min-height: 44px;
+  border-radius: 9px;
+  background: var(--admin-primary);
+  box-shadow: 0 5px 16px rgba(36, 54, 48, 0.12);
+  transition:
+    background 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.site-workspace .admin-save:hover:not(:disabled) {
+  background: var(--admin-primary-hover);
+  box-shadow: 0 7px 18px rgba(36, 54, 48, 0.16);
+  transform: translateY(-1px);
+}
+
+.site-workspace .admin-save:active:not(:disabled),
+.site-workspace .admin-topic-actions button:active:not(:disabled),
+.site-workspace .admin-header button:active {
+  transform: translateY(0);
+}
+
+.site-workspace .password-form input {
+  min-height: 44px;
+  border: 1px solid var(--admin-border);
+  border-radius: 9px;
+  background: #fbfcfa;
+  color: var(--admin-primary);
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.site-workspace .password-form input:focus {
+  border-color: #82978b;
+  background: var(--admin-surface);
+  box-shadow: 0 0 0 3px var(--admin-focus);
+}
+
+.site-workspace .password-form input:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  background: #f1f3ef;
+}
+
+.site-workspace .admin-clinic-list button.selected {
+  box-shadow: inset 3px 0 0 #82978b;
+}
+
+.site-workspace .admin-topic-actions button {
+  min-height: 38px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--admin-primary);
+}
+
+.site-workspace .admin-topic-actions button:last-child {
+  color: #a14a43;
+}
+
+.site-workspace .activity-controls,
+.site-workspace .day-sheet-controls {
+  padding: 16px;
+  border: 1px solid #e5e8e1;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.site-workspace .day-sheet-controls .day-sheet-check {
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.site-workspace .day-sheet-controls .day-sheet-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--admin-primary);
+  box-shadow: none;
+}
+
+.site-workspace .day-sheet-controls button,
+.site-workspace .day-sheet-actions button {
+  min-height: 40px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--admin-primary);
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.site-workspace .day-sheet-controls button:hover:not(:disabled),
+.site-workspace .day-sheet-actions button:hover:not(:disabled) {
+  border-color: var(--admin-border-strong);
+  background: #f7f8f5;
+  box-shadow: 0 4px 12px rgba(36, 54, 48, 0.08);
+}
+
+.site-workspace .day-sheet-controls button:disabled,
+.site-workspace .day-sheet-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.site-workspace .day-sheet-actions button {
+  min-height: 36px;
+  margin: 0 2px;
+  white-space: nowrap;
+}
+
+.site-workspace .day-sheet-actions button:first-child {
+  border-color: #d8c3bf;
+  color: #8a4a42;
+}
+
+.site-workspace .day-sheet-actions button:first-child:hover:not(:disabled) {
+  border-color: #c7aaa4;
+  background: #fbf4f2;
+}
+
+@media (max-width: 760px) {
+  .site-workspace .admin-clinic-list,
+  .site-workspace .admin-editor {
+    padding: 20px;
+  }
+
+  .site-workspace .admin-header {
+    margin-bottom: 26px;
+  }
+
+  .site-workspace .admin-field {
+    margin: 17px 0;
+  }
+}

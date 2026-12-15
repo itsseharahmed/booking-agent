@@ -91,6 +91,49 @@ def get_resend_api_key() -> str | None:
     """
     return os.getenv("RESEND_API_KEY") or None
 
+# which email provider sends mail: "smtp", "resend" or "log"; None when
+# unset, which keeps the original rule (Resend if a key exists, else log)
+def get_email_provider() -> str | None:
+    return os.getenv("EMAIL_PROVIDER", "").strip().lower() or None
+
+
+# the sender address if one is set, without failing when it is not
+def get_configured_email_from_address() -> str | None:
+    return os.getenv("EMAIL_FROM_ADDRESS", "").strip() or None
+
+
+# the name shown beside the sender address, e.g. "Dr. Shaikh Optometry"
+def get_email_from_name() -> str | None:
+    return os.getenv("EMAIL_FROM_NAME", "").strip() or None
+
+
+# the SMTP server; Gmail by default
+def get_smtp_host() -> str:
+    return os.getenv("SMTP_HOST", "").strip() or "smtp.gmail.com"
+
+
+# 587 (STARTTLS) by default; 465 means TLS from the first byte
+def get_smtp_port() -> int:
+    raw = os.getenv("SMTP_PORT", "").strip() or "587"
+
+    try:
+        port = int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"SMTP_PORT must be a number, not {raw!r}") from exc
+
+    if not 0 < port < 65536:
+        raise RuntimeError(f"SMTP_PORT is out of range: {port}")
+
+    return port
+
+
+def get_smtp_username() -> str | None:
+    return os.getenv("SMTP_USERNAME", "").strip() or None
+
+
+# for Gmail this is an app password, never the account password
+def get_smtp_password() -> str | None:
+    return os.getenv("SMTP_PASSWORD") or None
 
 # loads the address outgoing email is sent from.
 def get_email_from_address() -> str:

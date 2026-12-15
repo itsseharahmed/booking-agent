@@ -262,6 +262,13 @@ def update_optometrist(
         )
 
     db.commit()
+    # invalidate availability for the affected optometrist
+    invalidate_admin_availability(
+        redis_client,
+        optometrist_id=optometrist_id,
+    )
+    db.refresh(optometrist)
+    return optometrist
 
 
 @router.delete(

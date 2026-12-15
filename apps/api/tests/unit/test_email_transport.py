@@ -26,6 +26,11 @@ MESSAGE = EmailMessage(
 def transport(handler) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handler))
 
+# these tests cover the rule used when EMAIL_PROVIDER is unset; a value in
+# the developer's .env (e.g. smtp) must not leak in and change the answer
+@pytest.fixture(autouse=True)
+def no_provider_choice(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("EMAIL_PROVIDER", raising=False)
 
 # checks the doubles satisfy the protocol the app depends on
 @pytest.mark.parametrize(

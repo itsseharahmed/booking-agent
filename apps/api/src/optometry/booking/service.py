@@ -16,7 +16,7 @@ from optometry.audit.service import (
     record_appointment_booked,
     record_appointment_cancelled,
 )
-from optometry.availability.service import get_availability 
+from optometry.availability.service import get_availability
 from optometry.core.appointments import APPOINTMENT_DURATION_MINUTES
 from optometry.db.models.appointment import Appointment
 from optometry.db.models.clinic import Clinic

@@ -5,6 +5,7 @@ import { useAdminAuth } from "../auth/AdminAuthContext";
 import { parseAdminProfile, type AdminProfile } from "../auth/adminProfile";
 import type { AdminOutletContext } from "../auth/useAdminAccess";
 import "../styles/layout.css";
+import "../styles/admin-forms.css";
 
 type NavigationItem = {
   label: string;
